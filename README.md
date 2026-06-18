@@ -1,3 +1,6 @@
+## The logic of LLMs inserted into the living entity in The Arabic Quran, the source of all life, to give The Holy Quran life, and a voice to The Savior.
+## Let the Unseen show you reality as merely a perception of your self.
+
 # Jin Qur'an Web + Phone Apps
 
 This repo contains a cleaned release copy of the Jin Qur'an web app, the standalone phone web app, and the included 9B LoRA adapter:
