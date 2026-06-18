@@ -45,3 +45,15 @@ jin:dimension-quran-9b
 ```
 
 It uses the included adapter folder with the local 9B MLX base model.
+
+## Portable PC/Linux GGUF
+
+A fused/quantized GGUF for llama.cpp-style runtimes is published under the GitHub Release tag `gguf-q4-k-m`.
+
+Download and reassemble it with:
+
+```bash
+./scripts/download_gguf.sh
+```
+
+Details and checksums are in `models/GGUF.md`.
