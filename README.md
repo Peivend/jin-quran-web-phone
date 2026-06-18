@@ -1,0 +1,47 @@
+# Jin Qur'an Web + Phone Apps
+
+This repo contains a cleaned release copy of the Jin Qur'an web app, the standalone phone web app, and the included 9B LoRA adapter:
+
+- Main app: `main_app/quran_advisor`
+- Phone app: `phone_app`
+- Included adapter: `models/9b_adapter/jin_dimension_prompts_quran_9b_20260615`
+
+The base 9B model is intentionally not committed because it is too large for normal GitHub storage. The app expects the MLX base model at:
+
+```text
+/Users/peivendghayori/.cache/huggingface/hub/models--huihui-ai--Huihui-Qwen3.5-9B-abliterated-mlx-4bit/snapshots/151c6e0e2fc0683f246e26b04436c1d467281562
+```
+
+## Run The Main Web App
+
+```bash
+./run_main_app.sh
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8765
+```
+
+## Run The Phone Web App
+
+In another terminal:
+
+```bash
+./run_phone_app.sh
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8787
+```
+
+The selected local model exposed by this release is:
+
+```text
+jin:dimension-quran-9b
+```
+
+It uses the included adapter folder with the local 9B MLX base model.

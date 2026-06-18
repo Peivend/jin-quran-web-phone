@@ -1,0 +1,17 @@
+{
+  "runtime_target": "phone-local",
+  "current_status": "model-bundle-missing",
+  "model_path": "jin_mobile_app/model/jin-phone-model.gguf",
+  "recommended_start": {
+    "target_id": "old_phone",
+    "model_family": "Qwen2.5 0.5B",
+    "quantization": "GGUF Q4_K_M or Q3_K_M",
+    "source_note": "Use the mobile target manifest in quran_advisor/models/mobile_abliterated_targets.json."
+  },
+  "native_runtime_needed": true,
+  "notes": [
+    "The current web app can be opened from a phone, but inference runs on the Mac.",
+    "For real phone-local inference, package this model bundle into a native iOS or Android app with an on-device LLM runtime.",
+    "Keep tools disabled until the phone-local chat loop is stable."
+  ]
+}

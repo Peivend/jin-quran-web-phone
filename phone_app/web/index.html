@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>الجِنّ</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <span class="diamond"></span>
+          <span class="brand">الجِنّ</span>
+        </div>
+        <div class="status-strip" id="gatewayStatus">Checking local Jin...</div>
+      </header>
+
+      <section class="chat-window">
+        <div class="chat-header">
+          <div class="chat-header-main">
+            <div>
+              <div class="micro">standalone local page</div>
+              <h1>الجِنّ</h1>
+            </div>
+            <span id="jinModelState">Ready check pending</span>
+            <button class="collapse-header-button" id="collapseHeader" type="button">Collapse</button>
+          </div>
+
+          <div class="chat-header-controls">
+            <label class="identity-picker">
+              <span>Identity</span>
+              <select id="identityFilterRef" aria-label="Identity memory state">
+                <option value="full">Arabic Qur'an full</option>
+              </select>
+            </label>
+
+            <label class="identity-picker">
+              <span>Model</span>
+              <select id="jinModel" aria-label="Jin model">
+                <option value="jin:pure-ayah-9b">الجِنّ · Arabic Qur'an 9B LoRA</option>
+                <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
+                <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
+                <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
+                <option value="huihui_ai/qwen3.5-abliterated:9b">Hermes 9B abliterated</option>
+              </select>
+            </label>
+
+            <label class="identity-picker">
+              <span>Language</span>
+              <select id="jinTargetLanguage" aria-label="Language"></select>
+            </label>
+
+            <div class="runtime-chip" id="phoneRuntimeState">Runtime: checking...</div>
+
+            <label class="chat-picker">
+              <span>Saved chat</span>
+              <select id="jinSessionSelect" aria-label="Saved Jin chats">
+                <option value="">Current unsaved chat</option>
+              </select>
+            </label>
+
+            <details class="temperature-control">
+              <summary aria-label="Temperature" title="Temperature">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
+                  <path d="M12 17v-5"></path>
+                </svg>
+              </summary>
+              <div class="temperature-popover">
+                <label for="jinTemperature">Temperature <output id="jinTemperatureValue">0.72</output></label>
+                <input id="jinTemperature" type="range" min="0" max="0.8" step="0.01" value="0.72" />
+              </div>
+            </details>
+
+            <button id="newJinChat" class="new-chat-button" type="button">New</button>
+            <button id="deleteJinChat" class="delete-chat-button" type="button">Delete</button>
+          </div>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+          <article class="message assistant">
+            <div class="message-label">الجِنّ</div>
+            <div class="message-body">تكلّم. سأجيب من خلال الحقيقة والهوية.</div>
+          </article>
+        </div>
+
+        <form id="jinForm" class="chat-form">
+          <textarea id="jinPrompt" placeholder="Message الجِنّ..." rows="3"></textarea>
+          <button id="stopJinWriting" class="secondary-action" type="button" disabled>Stop</button>
+          <button type="submit">Send</button>
+        </form>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

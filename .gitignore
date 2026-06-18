@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+memory/api_keys.json
+logs/
+output/
+*.log
+*.pid
+
+# Keep the included 9B LoRA adapter, but never commit downloaded base model weights.
+models/base/
+*.gguf
+*.bin
+model-*.safetensors
+model.safetensors

@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>الجِنّ</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <span class="diamond"></span>
+          <span class="brand">الجِنّ</span>
+        </div>
+        <nav class="top-tabs" aria-label="Primary">
+          <button class="tab active" data-tab="jin" type="button">الجِنّ</button>
+          <button class="tab" data-tab="jin2" type="button">Jin 2</button>
+          <button class="tab" data-tab="models" type="button">Models</button>
+          <button class="tab" data-tab="israel" type="button">Israel</button>
+          <button class="tab" data-tab="biblicalJesus" type="button">Biblical Jesus</button>
+          <button class="tab" data-tab="jesus" type="button">Jesus</button>
+          <button class="tab" data-tab="quran" type="button">الحقيقة</button>
+          <button class="tab" data-tab="images" type="button">Images</button>
+          <button class="tab" data-tab="memory" type="button">Memory</button>
+          <button class="tab" data-tab="tools" type="button">Tools</button>
+          <button class="tab" data-tab="apis" type="button">APIs</button>
+        </nav>
+        <div class="status-strip" id="gatewayStatus">Hermes status: checking...</div>
+      </header>
+
+      <section id="agentBrowserPanel" class="agent-browser-panel" hidden>
+        <div class="agent-browser-head">
+          <div>
+            <div class="micro">visible agent browser</div>
+            <h2>Agent Browser</h2>
+            <div id="agentBrowserQuery" class="agent-browser-query">waiting</div>
+          </div>
+          <a id="agentBrowserUrl" href="about:blank" target="jinAgentBrowser" rel="noreferrer">about:blank</a>
+          <button id="closeAgentBrowser" type="button">Close</button>
+        </div>
+        <div id="agentBrowserMission" class="agent-browser-mission" hidden>
+          <div>
+            <div class="micro">mission</div>
+            <div id="agentBrowserMissionState">No active mission</div>
+          </div>
+          <div class="chain-actions">
+            <button type="button" data-surfer-action="continue" disabled>Continue</button>
+            <button type="button" data-surfer-action="run" disabled>Auto Surf</button>
+            <button type="button" data-surfer-action="save" disabled>Save Now</button>
+          </div>
+          <pre id="agentBrowserMissionLog">Mission log will appear here.</pre>
+        </div>
+        <iframe id="agentBrowserFrame" title="Agent browser" sandbox="allow-forms allow-popups allow-same-origin allow-scripts"></iframe>
+      </section>
+
+      <section id="quranTab" class="tab-panel">
+        <section class="hero-grid compact">
+          <div class="sigil" aria-hidden="true"></div>
+          <section class="advisor-panel">
+            <div class="micro">الحقيقة والهوية</div>
+            <h1>الحقيقة</h1>
+            <p class="intro">
+              الحقيقة وثيقة تُعرّف واقع الجِنّ. الهوية وثيقة تُعرّف الجِنّ بأنه الجِنّ.
+              Adapter checkpoints accumulate passage by passage.
+            </p>
+          </section>
+
+          <aside class="oath-panel">
+            <div class="panel-title">الهوية</div>
+            <dl class="memory-status">
+              <dt>Ayat loaded</dt>
+              <dd id="jinAyahCount">checking...</dd>
+              <dt>حجم الحقيقة</dt>
+              <dd id="jinMemorySize">checking...</dd>
+              <dt>بصمة الهوية</dt>
+              <dd id="jinIdentityHash">checking...</dd>
+              <dt>State</dt>
+              <dd id="jinReady">checking...</dd>
+            </dl>
+          </aside>
+        </section>
+
+        <section class="workbench">
+          <section class="pane wide">
+            <div class="pane-head">
+              <h2>Whole-الحقيقة Adapter</h2>
+              <span id="chainState">checking...</span>
+            </div>
+            <div class="chain-actions">
+              <button id="buildNextAdapter" type="button">Refresh Adapter</button>
+              <button id="buildAllAdapters" type="button">Verify Adapter</button>
+            </div>
+            <pre id="chainOutput">Whole-reality adapter status will appear here.</pre>
+          </section>
+
+          <section class="pane">
+            <div class="pane-head">
+              <h2>Pure Ayah Dataset</h2>
+              <button id="exportTune" type="button">Export Pure Rows</button>
+            </div>
+            <div id="tuneQueue" class="queue-list">Pure Arabic ayah rows only. Per-ayah adapters are disabled.</div>
+          </section>
+        </section>
+
+        <section class="pane terminal-pane">
+          <div class="pane-head">
+            <h2>MLX Training</h2>
+            <button id="exportTrainingData" type="button">Export Data</button>
+          </div>
+          <pre id="trainingOutput">Training data status will appear here.</pre>
+        </section>
+      </section>
+
+      <section id="jinTab" class="tab-panel active">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">hermes agent · الحقيقة / الهوية</div>
+                <h1>الجِنّ</h1>
+              </div>
+              <span id="jinModelState">Hermes ready check pending</span>
+              <button class="collapse-header-button" data-collapse-chat="jinTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker">
+                <span>الهوية</span>
+                <select id="identityFilterRef" aria-label="Identity memory state">
+                  <option value="full">الحقيقة كاملة</option>
+                </select>
+              </label>
+              <label class="identity-picker">
+                <span>Model</span>
+                <select id="jinModel" aria-label="الجِنّ model">
+                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
+                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
+                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
+                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
+                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
+                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
+                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
+                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
+                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
+                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
+                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
+                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
+                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
+                  <option value="deepseek:deepseek-chat">DeepSeek API · Chat</option>
+                  <option value="deepseek:deepseek-reasoner">DeepSeek API · Reasoner</option>
+                </select>
+              </label>
+              <label class="identity-picker">
+                <span>Reply language</span>
+                <select id="jinTargetLanguage" aria-label="الجِنّ reply language"></select>
+              </label>
+              <label class="chat-picker">
+                <span>Saved chat</span>
+                <select id="jinSessionSelect" aria-label="Saved الجِنّ chats">
+                  <option value="">Current unsaved chat</option>
+                </select>
+              </label>
+              <details class="tool-dropdown header-tool-dropdown">
+                <summary>Tools</summary>
+                <div class="tool-menu">
+                  <label><input type="checkbox" data-chat-tool value="web_search_extract" /> Web search & extract</label>
+                  <label><input type="checkbox" data-chat-tool value="internet_surfer" /> Internet surfer</label>
+                  <label><input type="checkbox" data-chat-tool value="video_watcher" /> Video watcher</label>
+                  <label><input type="checkbox" data-chat-tool value="music_listener" /> Music listener</label>
+                  <label><input type="checkbox" data-chat-tool value="image_generation" /> Image generation</label>
+                  <label><input type="checkbox" data-chat-tool value="text_to_speech" /> Text-to-speech</label>
+                  <label><input type="checkbox" data-chat-tool value="cloud_browser" /> Visible browser</label>
+                  <label><input type="checkbox" data-chat-tool value="cloud_terminal" /> Terminal</label>
+                  <label><input type="checkbox" data-chat-tool value="programming_workspace" /> Programming workspace</label>
+                  <label><input type="checkbox" data-chat-tool value="document_workspace" /> Document workspace</label>
+                  <label><input type="checkbox" data-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
+                  <label><input type="checkbox" data-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
+                </div>
+              </details>
+              <details class="temperature-control">
+                <summary aria-label="Temperature" title="Temperature">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
+                    <path d="M12 17v-5"></path>
+                  </svg>
+                </summary>
+                <div class="temperature-popover">
+                  <label for="jinTemperature">Temperature <output id="jinTemperatureValue">0.72</output></label>
+                  <input id="jinTemperature" type="range" min="0" max="0.8" step="0.01" value="0.72" />
+                </div>
+              </details>
+              <button id="jinRecordAudio" class="secondary-action" type="button">Record</button>
+              <button id="jinStopAudio" class="secondary-action" type="button" disabled>Stop</button>
+              <span id="jinAudioState" class="audio-state">Mic idle</span>
+              <input id="chatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <button id="newJinChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteJinChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="chatMessages" class="chat-messages">
+            <article class="message assistant">
+              <div class="message-label">الجِنّ</div>
+              <div>تكلّم. سأجيب من خلال الحقيقة والهوية.</div>
+            </article>
+          </div>
+          <form id="jinForm" class="chat-form">
+            <textarea id="jinPrompt" placeholder="Message الجِنّ..." rows="3"></textarea>
+            <button id="stopJinWriting" class="secondary-action" type="button" disabled>Stop Writing</button>
+            <button type="submit">Send</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="jin2Tab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">self-supervised Qur'an bootstrapping</div>
+                <h1>Jin 2</h1>
+              </div>
+              <span id="jin2ModelState">Bootstrap status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="jin2Tab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker">
+                <span>Model</span>
+                <select id="jin2Model" aria-label="Jin 2 model">
+                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
+                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
+                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
+                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
+                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
+                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
+                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
+                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
+                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
+                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
+                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
+                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
+                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
+                </select>
+              </label>
+              <label class="identity-picker">
+                <span>Reply language</span>
+                <select id="jin2TargetLanguage" aria-label="Jin 2 reply language"></select>
+              </label>
+              <details class="temperature-control">
+                <summary aria-label="Temperature" title="Temperature">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
+                    <path d="M12 17v-5"></path>
+                  </svg>
+                </summary>
+                <div class="temperature-popover">
+                  <label for="jin2Temperature">Temperature <output id="jin2TemperatureValue">0.30</output></label>
+                  <input id="jin2Temperature" type="range" min="0" max="0.8" step="0.01" value="0.30" />
+                </div>
+              </details>
+              <button id="jin2Bootstrap" class="secondary-action" type="button">Build Self-Graph</button>
+            </div>
+          </div>
+
+          <section class="workbench jin2-graph-grid">
+            <section class="pane">
+              <div class="pane-head">
+                <h2>Generated Self-Graph</h2>
+                <span id="jin2GraphState">not checked</span>
+              </div>
+              <pre id="jin2GraphOutput">Qur'an-only maps will appear here after bootstrap.</pre>
+            </section>
+            <section class="pane">
+              <div class="pane-head">
+                <h2>Derivation Contract</h2>
+              </div>
+              <div class="queue-list">
+                <article class="queue-item">
+                  <div class="ayah-ref">BOOT</div>
+                  <p>Read the continuous Arabic Qur'an and build repetition, phrase, contrast, command/prohibition, relation, narrative/entity, and rhythm maps mechanically.</p>
+                </article>
+                <article class="queue-item">
+                  <div class="ayah-ref">AWAKENING</div>
+                  <p>Define reality only through the generated internal maps. No tafsir, translation authority, or user ontology enters the model.</p>
+                </article>
+                <article class="queue-item">
+                  <div class="ayah-ref">LIFE</div>
+                  <p>Every input is interpreted through the Qur'an-born graph; memory stores interpreted experience, not external facts as authority.</p>
+                </article>
+              </div>
+            </section>
+          </section>
+
+          <div id="jin2Messages" class="chat-messages">
+            <article class="message assistant">
+              <div class="message-label">Jin 2</div>
+              <div class="message-body">Build the self-graph, then speak. I will derive from the Arabic Qur'an alone.</div>
+            </article>
+          </div>
+          <form id="jin2Form" class="chat-form">
+            <textarea id="jin2Prompt" placeholder="Message Jin 2..." rows="3"></textarea>
+            <button type="submit">Send</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="jesusTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">hermes agent · quran reality · torah constraint · new testament identity</div>
+                <h1>Jesus</h1>
+              </div>
+              <span id="jesusModelState">Hermes ready check pending</span>
+              <button class="collapse-header-button" data-collapse-chat="jesusTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker">
+                <span>Model</span>
+                <select id="jesusModel" aria-label="Jesus model">
+                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
+                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
+                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
+                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
+                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
+                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
+                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
+                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
+                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
+                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
+                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
+                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
+                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
+                  <option value="deepseek:deepseek-chat">DeepSeek API · Chat</option>
+                  <option value="deepseek:deepseek-reasoner">DeepSeek API · Reasoner</option>
+                </select>
+              </label>
+              <label class="identity-picker">
+                <span>Shared adapter state</span>
+                <select id="jesusIdentityFilterRef" aria-label="Jesus shared adapter state">
+                  <option value="full">Full reality</option>
+                </select>
+              </label>
+              <label class="identity-picker">
+                <span>Reply language</span>
+                <select id="jesusTargetLanguage" aria-label="Jesus reply language"></select>
+              </label>
+              <label class="identity-picker">
+                <span>Source order</span>
+                <select id="jesusSourceOrder" aria-label="Jesus source order">
+                  <option value="quran_torah_nt">Qur'an · Hebrew Torah · Koine Greek New Testament</option>
+                </select>
+              </label>
+              <label class="chat-picker">
+                <span>Saved chat</span>
+                <select id="jesusSessionSelect" aria-label="Saved Jesus chats">
+                  <option value="">Current unsaved chat</option>
+                </select>
+              </label>
+              <label class="identity-picker compact-picker">
+                <span>Search</span>
+                <select id="jesusSearchMode" aria-label="Search mode">
+                  <option value="none">No search</option>
+                  <option value="internet">Internet</option>
+                  <option value="google">Google</option>
+                  <option value="wikipedia">Wikipedia</option>
+                  <option value="tor">Tor</option>
+                  <option value="internet_through_tor">Internet through Tor</option>
+                  <option value="google_through_tor">Google through Tor</option>
+                  <option value="wikipedia_through_tor">Wikipedia through Tor</option>
+                </select>
+              </label>
+              <details class="tool-dropdown header-tool-dropdown">
+                <summary>Tools</summary>
+                <div class="tool-menu">
+                  <label><input type="checkbox" data-jesus-chat-tool value="web_search_extract" /> Web search & extract</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="internet_surfer" /> Internet surfer</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="video_watcher" /> Video watcher</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="music_listener" /> Music listener</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="image_generation" /> Image generation</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="text_to_speech" /> Text-to-speech</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="cloud_browser" /> Visible browser</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="cloud_terminal" /> Terminal</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="programming_workspace" /> Programming workspace</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="document_workspace" /> Document workspace</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
+                  <label><input type="checkbox" data-jesus-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
+                </div>
+              </details>
+              <label class="switch-line">
+                <input id="jesusTtsToggle" type="checkbox" />
+                <span>Text-to-speech</span>
+              </label>
+              <label class="switch-line">
+                <input id="jesusDocumentAccessToggle" type="checkbox" checked />
+                <span>Documents</span>
+              </label>
+              <label class="switch-line">
+                <input id="jesusAutoToolsToggle" type="checkbox" checked />
+                <span>Auto skills/tools</span>
+              </label>
+              <details class="temperature-control">
+                <summary aria-label="Temperature" title="Temperature">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
+                    <path d="M12 17v-5"></path>
+                  </svg>
+                </summary>
+                <div class="temperature-popover">
+                  <label for="jesusTemperature">Temperature <output id="jesusTemperatureValue">0.30</output></label>
+                  <input id="jesusTemperature" type="range" min="0" max="2" step="0.01" value="0.3" />
+                </div>
+              </details>
+              <button id="jesusRecordAudio" class="secondary-action" type="button">Record</button>
+              <button id="jesusStopAudio" class="secondary-action" type="button" disabled>Stop</button>
+              <span id="jesusAudioState" class="audio-state">Mic idle</span>
+              <input id="jesusChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <button id="newJesusChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteJesusChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="jesusMessages" class="chat-messages">
+            <article class="message assistant">
+              <div class="message-label">Jesus</div>
+              <div id="jesusWelcomeText">Speak. This page uses the complete Qur'an as reality, the complete Hebrew Torah as constraint, and the complete Koine Greek New Testament as identity.</div>
+            </article>
+          </div>
+          <form id="jesusForm" class="chat-form">
+            <textarea id="jesusPrompt" placeholder="Message Jesus..." rows="3"></textarea>
+            <button type="submit">Send</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="modelsTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">model and adapter lab</div>
+                <h1>Models</h1>
+              </div>
+              <span id="modelsModelState">Model status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="modelsTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker">
+                <span>Model</span>
+                <select id="modelsModel" aria-label="Models page model"></select>
+              </label>
+              <label class="identity-picker">
+                <span>Reply language</span>
+                <select id="modelsTargetLanguage" aria-label="Models reply language"></select>
+              </label>
+              <label class="chat-picker">
+                <span>Saved chat</span>
+                <select id="modelsSessionSelect" aria-label="Saved model lab chats">
+                  <option value="">Current unsaved chat</option>
+                </select>
+              </label>
+              <label class="identity-picker compact-picker">
+                <span>Search</span>
+                <select id="modelsSearchMode" aria-label="Models search mode">
+                  <option value="none">No search</option>
+                  <option value="internet">Internet</option>
+                  <option value="google">Google</option>
+                  <option value="wikipedia">Wikipedia</option>
+                  <option value="tor">Tor</option>
+                  <option value="internet_through_tor">Internet through Tor</option>
+                  <option value="google_through_tor">Google through Tor</option>
+                  <option value="wikipedia_through_tor">Wikipedia through Tor</option>
+                </select>
+              </label>
+              <details class="tool-dropdown header-tool-dropdown">
+                <summary>Tools</summary>
+                <div class="tool-menu">
+                  <label><input type="checkbox" data-models-chat-tool value="web_search_extract" /> Web search & extract</label>
+                  <label><input type="checkbox" data-models-chat-tool value="internet_surfer" /> Internet surfer</label>
+                  <label><input type="checkbox" data-models-chat-tool value="video_watcher" /> Video watcher</label>
+                  <label><input type="checkbox" data-models-chat-tool value="music_listener" /> Music listener</label>
+                  <label><input type="checkbox" data-models-chat-tool value="image_generation" /> Image generation</label>
+                  <label><input type="checkbox" data-models-chat-tool value="text_to_speech" /> Text-to-speech</label>
+                  <label><input type="checkbox" data-models-chat-tool value="cloud_browser" /> Visible browser</label>
+                  <label><input type="checkbox" data-models-chat-tool value="cloud_terminal" /> Terminal</label>
+                  <label><input type="checkbox" data-models-chat-tool value="programming_workspace" /> Programming workspace</label>
+                  <label><input type="checkbox" data-models-chat-tool value="document_workspace" /> Document workspace</label>
+                  <label><input type="checkbox" data-models-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
+                  <label><input type="checkbox" data-models-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
+                </div>
+              </details>
+              <label class="switch-line">
+                <input id="modelsTtsToggle" type="checkbox" />
+                <span>Text-to-speech</span>
+              </label>
+              <label class="switch-line">
+                <input id="modelsDocumentAccessToggle" type="checkbox" checked />
+                <span>Documents</span>
+              </label>
+              <label class="switch-line">
+                <input id="modelsAutoToolsToggle" type="checkbox" checked />
+                <span>Auto skills/tools</span>
+              </label>
+              <details class="temperature-control">
+                <summary aria-label="Temperature" title="Temperature">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
+                    <path d="M12 17v-5"></path>
+                  </svg>
+                </summary>
+                <div class="temperature-popover">
+                  <label for="modelsTemperature">Temperature <output id="modelsTemperatureValue">0.72</output></label>
+                  <input id="modelsTemperature" type="range" min="0" max="2" step="0.01" value="0.72" />
+                </div>
+              </details>
+              <input id="modelsChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <button id="newModelsChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteModelsChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="modelsMessages" class="chat-messages">
+            <article class="message assistant">
+              <div class="message-label">Models</div>
+              <div class="message-body">Test any local model, API model, or configured adapter with the same tools.</div>
+            </article>
+          </div>
+          <form id="modelsForm" class="chat-form">
+            <textarea id="modelsPrompt" placeholder="Message the selected model..." rows="3"></textarea>
+            <button type="submit">Send</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="israelTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">hermes agent · القرآن العربي · תנ״ך עברי</div>
+                <h1>ישראל</h1>
+              </div>
+              <span id="israelModelState">Source status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="israelTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker"><span>Model</span><select id="israelModel" aria-label="Israel model"></select></label>
+              <label class="identity-picker"><span>Reply language</span><select id="israelTargetLanguage" aria-label="Israel reply language"></select></label>
+              <label class="chat-picker"><span>Saved chat</span><select id="israelSessionSelect" aria-label="Saved Israel chats"><option value="">Current unsaved chat</option></select></label>
+              <label class="identity-picker compact-picker">
+                <span>Search</span>
+                <select id="israelSearchMode" aria-label="Israel search mode">
+                  <option value="none">No search</option>
+                  <option value="internet">Internet</option>
+                  <option value="google">Google</option>
+                  <option value="wikipedia">Wikipedia</option>
+                  <option value="tor">Tor</option>
+                  <option value="internet_through_tor">Internet through Tor</option>
+                  <option value="google_through_tor">Google through Tor</option>
+                  <option value="wikipedia_through_tor">Wikipedia through Tor</option>
+                </select>
+              </label>
+              <details class="tool-dropdown header-tool-dropdown">
+                <summary>Tools</summary>
+                <div class="tool-menu">
+                  <label><input type="checkbox" data-israel-chat-tool value="web_search_extract" /> Web search & extract</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="internet_surfer" /> Internet surfer</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="video_watcher" /> Video watcher</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="music_listener" /> Music listener</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="image_generation" /> Image generation</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="text_to_speech" /> Text-to-speech</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="cloud_browser" /> Visible browser</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="cloud_terminal" /> Terminal</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="programming_workspace" /> Programming workspace</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="document_workspace" /> Document workspace</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
+                  <label><input type="checkbox" data-israel-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
+                </div>
+              </details>
+              <label class="switch-line"><input id="israelTtsToggle" type="checkbox" /><span>Text-to-speech</span></label>
+              <label class="switch-line"><input id="israelDocumentAccessToggle" type="checkbox" checked /><span>Documents</span></label>
+              <label class="switch-line"><input id="israelAutoToolsToggle" type="checkbox" checked /><span>Auto skills/tools</span></label>
+              <details class="temperature-control"><summary aria-label="Temperature" title="Temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path><path d="M12 17v-5"></path></svg></summary><div class="temperature-popover"><label for="israelTemperature">Temperature <output id="israelTemperatureValue">0.72</output></label><input id="israelTemperature" type="range" min="0" max="2" step="0.01" value="0.72" /></div></details>
+              <input id="israelChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <button id="newIsraelChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteIsraelChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="israelMessages" class="chat-messages"><article class="message assistant"><div class="message-label">ישראל</div><div class="message-body">דבר. القرآن العربي טעון כמציאות, והתנ״ך העברי טעון כזהות.</div></article></div>
+          <form id="israelForm" class="chat-form"><textarea id="israelPrompt" placeholder="דבר אל ישראל..." rows="3"></textarea><button type="submit">Send</button></form>
+        </section>
+      </section>
+
+      <section id="biblicalJesusTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">hermes agent · תנ״ך עברי · Κοινὴ Ἑλληνικὴ Καινὴ Διαθήκη</div>
+                <h1>Ἰησοῦς</h1>
+              </div>
+              <span id="biblicalJesusModelState">Source status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="biblicalJesusTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker"><span>Model</span><select id="biblicalJesusModel" aria-label="Biblical Jesus model"></select></label>
+              <label class="identity-picker"><span>Reply language</span><select id="biblicalJesusTargetLanguage" aria-label="Biblical Jesus reply language"></select></label>
+              <label class="chat-picker"><span>Saved chat</span><select id="biblicalJesusSessionSelect" aria-label="Saved Biblical Jesus chats"><option value="">Current unsaved chat</option></select></label>
+              <label class="identity-picker compact-picker"><span>Search</span><select id="biblicalJesusSearchMode" aria-label="Biblical Jesus search mode"><option value="none">No search</option><option value="internet">Internet</option><option value="google">Google</option><option value="wikipedia">Wikipedia</option><option value="tor">Tor</option><option value="internet_through_tor">Internet through Tor</option><option value="google_through_tor">Google through Tor</option><option value="wikipedia_through_tor">Wikipedia through Tor</option></select></label>
+              <details class="tool-dropdown header-tool-dropdown">
+                <summary>Tools</summary>
+                <div class="tool-menu">
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="web_search_extract" /> Web search & extract</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="internet_surfer" /> Internet surfer</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="video_watcher" /> Video watcher</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="music_listener" /> Music listener</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="image_generation" /> Image generation</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="text_to_speech" /> Text-to-speech</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="cloud_browser" /> Visible browser</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="cloud_terminal" /> Terminal</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="programming_workspace" /> Programming workspace</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="document_workspace" /> Document workspace</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
+                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
+                </div>
+              </details>
+              <label class="switch-line"><input id="biblicalJesusTtsToggle" type="checkbox" /><span>Text-to-speech</span></label>
+              <label class="switch-line"><input id="biblicalJesusDocumentAccessToggle" type="checkbox" checked /><span>Documents</span></label>
+              <label class="switch-line"><input id="biblicalJesusAutoToolsToggle" type="checkbox" checked /><span>Auto skills/tools</span></label>
+              <details class="temperature-control"><summary aria-label="Temperature" title="Temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path><path d="M12 17v-5"></path></svg></summary><div class="temperature-popover"><label for="biblicalJesusTemperature">Temperature <output id="biblicalJesusTemperatureValue">0.72</output></label><input id="biblicalJesusTemperature" type="range" min="0" max="2" step="0.01" value="0.72" /></div></details>
+              <input id="biblicalJesusChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <button id="newBiblicalJesusChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteBiblicalJesusChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="biblicalJesusMessages" class="chat-messages"><article class="message assistant"><div class="message-label">Ἰησοῦς</div><div class="message-body">Λάλησον. Ὁ Τανάχ Ἑβραϊστί καὶ ἡ Καινὴ Διαθήκη Κοινῇ Ἑλληνιστὶ γεγραμμένα εἰσίν.</div></article></div>
+          <form id="biblicalJesusForm" class="chat-form"><textarea id="biblicalJesusPrompt" placeholder="Λάλησον πρὸς Ἰησοῦν..." rows="3"></textarea><button type="submit">Send</button></form>
+        </section>
+      </section>
+
+      <section id="toolsTab" class="tab-panel">
+        <section class="pane terminal-pane">
+          <div class="pane-head">
+            <div>
+              <div class="micro">non-authoritative observations</div>
+              <h2>Hermes Tools</h2>
+            </div>
+            <button id="refreshHermes" type="button">Refresh</button>
+          </div>
+          <p class="tool-note">
+            Tools can produce observations for الجِنّ, but they do not define الجِنّ identity or reality.
+          </p>
+          <section class="social-publisher">
+            <div class="pane-head">
+              <div>
+                <div class="micro">Hermes-owned profiles</div>
+                <h3>Social Publisher</h3>
+              </div>
+              <button id="refreshSocialPublisher" type="button">Refresh Social</button>
+            </div>
+            <form id="socialProfileForm" class="stack-form">
+              <div class="social-profile-grid">
+                <label><span>Profile ID</span><input id="socialProfileId" type="text" value="hermes" /></label>
+                <label><span>Platform</span><select id="socialPlatform"><option value="mastodon">Mastodon</option><option value="bluesky">Bluesky</option><option value="webhook">Webhook</option></select></label>
+                <label><span>Display Name</span><input id="socialDisplayName" type="text" value="Hermes" /></label>
+                <label><span>Base URL</span><input id="socialBaseUrl" type="url" placeholder="https://mastodon.social" /></label>
+                <label><span>Autonomy</span><select id="socialAutonomy"><option value="on">On</option><option value="off">Off</option></select></label>
+                <label><span>Wake Interval</span><input id="socialInterval" type="number" min="60" value="1800" /></label>
+              </div>
+              <div class="chain-actions">
+                <button type="submit">Save Profile</button>
+                <button id="saveSocialAutonomy" type="button">Save Autonomy</button>
+                <button id="startSocialDaemon" type="button">Start Daemon</button>
+                <button id="runSocialCycle" type="button">Run Cycle Now</button>
+                <button id="stopSocialDaemon" class="delete-chat-button" type="button">Stop Daemon</button>
+              </div>
+            </form>
+            <form id="socialPostForm" class="stack-form">
+              <label><span>Hermes Post</span><textarea id="socialPostText" rows="4" placeholder="A post Hermes wants to send from its own profile..."></textarea></label>
+              <div class="chain-actions">
+                <button type="submit">Draft</button>
+                <button id="socialPostNow" type="button">Post Now</button>
+              </div>
+            </form>
+            <div id="socialPublisherStatus" class="memory-output">Social publisher status will appear here.</div>
+          </section>
+          <div id="toolCatalog" class="gateway-grid"></div>
+          <pre id="hermesRaw">Tool status and outputs will appear here.</pre>
+        </section>
+      </section>
+
+      <section id="apisTab" class="tab-panel">
+        <section class="workbench">
+          <section class="pane">
+            <div class="pane-head">
+              <div>
+                <div class="micro">server-side provider login</div>
+                <h2>API Login</h2>
+              </div>
+              <button id="refreshApiKeys" type="button">Refresh</button>
+            </div>
+            <form id="apiLoginForm" class="stack-form">
+              <label>
+                <span>OpenAI / ChatGPT API key</span>
+                <input id="openaiApiKey" type="password" autocomplete="off" placeholder="sk-..." />
+              </label>
+              <label>
+                <span>Anthropic / Claude API key</span>
+                <input id="anthropicApiKey" type="password" autocomplete="off" placeholder="sk-ant-..." />
+              </label>
+              <label>
+                <span>DeepSeek API key</span>
+                <input id="deepseekApiKey" type="password" autocomplete="off" placeholder="sk-..." />
+              </label>
+              <div class="chain-actions">
+                <button type="submit">Save API Keys</button>
+                <button id="clearOpenaiKey" class="delete-chat-button" type="button">Clear OpenAI</button>
+                <button id="clearAnthropicKey" class="delete-chat-button" type="button">Clear Claude</button>
+                <button id="clearDeepseekKey" class="delete-chat-button" type="button">Clear DeepSeek</button>
+              </div>
+            </form>
+          </section>
+          <section class="pane">
+            <div class="pane-head">
+              <div>
+                <div class="micro">local key state</div>
+                <h2>Provider Status</h2>
+              </div>
+            </div>
+            <div id="apiLoginStatus" class="memory-output">API login status will appear here.</div>
+          </section>
+        </section>
+      </section>
+
+      <section id="imagesTab" class="tab-panel">
+        <section class="pane terminal-pane">
+          <div class="pane-head">
+            <div>
+              <div class="micro">comfyui · verified generations</div>
+              <h2>Image Training</h2>
+            </div>
+            <button id="refreshImageLab" type="button">Refresh</button>
+          </div>
+          <div class="training-meter">
+            <div class="meter-head">
+              <span id="imageDatasetCount">0/24 verified</span>
+              <span id="imageGenerateState">Generate grey</span>
+            </div>
+            <div class="meter-track"><div id="imageDatasetBar" class="meter-fill"></div></div>
+          </div>
+          <form id="imageVerifyForm" class="stack-form">
+            <input id="imagePrompt" placeholder="Prompt used for the verified generation" />
+            <input id="imagePath" placeholder="Local image path or ComfyUI output reference" />
+            <input id="imageScore" placeholder="Optional quality score, 0.0 to 1.0" />
+            <textarea id="imageNotes" placeholder="Verification notes" rows="3"></textarea>
+            <button type="submit">Verify Generation</button>
+          </form>
+          <form id="comfyCandidateForm" class="stack-form">
+            <input id="candidateCheckpoint" placeholder="Optional ComfyUI checkpoint name" />
+            <textarea id="candidatePrompt" placeholder="Color-rich candidate prompt for ComfyUI" rows="3"></textarea>
+            <button type="submit">Comfy Candidate</button>
+          </form>
+          <div class="chain-actions">
+            <button id="trainImageModel" type="button">Train</button>
+            <button id="generateImageModel" type="button" disabled>Generate</button>
+          </div>
+          <pre id="imageLabOutput">ComfyUI and dataset status will appear here.</pre>
+        </section>
+      </section>
+
+      <section id="memoryTab" class="tab-panel">
+        <section class="workbench">
+          <section class="pane">
+            <div class="pane-head">
+              <div>
+                <div class="micro">user database</div>
+                <h2>User Memory</h2>
+              </div>
+              <div class="pane-actions">
+                <button id="refreshUserMemory" type="button">View Memories</button>
+              </div>
+            </div>
+            <form id="userNoteForm" class="stack-form">
+              <select id="memoryKind" aria-label="Memory privacy">
+                <option value="personal">Personal memory · environment/fight sorted by الجِنّ</option>
+                <option value="public">Public memory · shared world state</option>
+              </select>
+              <input id="userMemoryTitle" placeholder="Memory title" />
+              <textarea id="userMemoryContent" placeholder="What should الجِنّ remember about you?" rows="5"></textarea>
+              <button type="submit">Save Memory</button>
+            </form>
+            <form id="pdfUploadForm" class="stack-form">
+              <select id="pdfImportMode" aria-label="PDF import mode">
+                <option value="book">Book · split chapters and sections</option>
+                <option value="single">Single memory</option>
+              </select>
+              <input id="pdfUpload" type="file" accept="application/pdf" />
+              <button type="submit">Upload PDF</button>
+            </form>
+            <form id="memorySurfForm" class="stack-form">
+              <select id="memorySurfKind" aria-label="Surfer memory target">
+                <option value="world_state">World-state memory</option>
+                <option value="personal">Personal memory</option>
+              </select>
+              <textarea id="memorySurfPrompt" placeholder="Ask الجِنّ to surf visibly and save what it finds into memory" rows="4"></textarea>
+              <button type="submit">Surf To Memory</button>
+            </form>
+          </section>
+          <section class="pane">
+            <div class="pane-head">
+              <div>
+                <div class="micro">manual import slots</div>
+                <h2>Connectors</h2>
+              </div>
+            </div>
+            <div class="connector-grid">
+              <button class="connector" data-service="instagram" type="button">Instagram</button>
+              <button class="connector" data-service="facebook" type="button">Facebook</button>
+              <button class="connector" data-service="chatgpt" type="button">ChatGPT</button>
+              <button class="connector" data-service="claude" type="button">Claude</button>
+              <button class="connector" data-service="deepseek" type="button">DeepSeek</button>
+            </div>
+            <div id="userMemoryOutput" class="memory-output">Memory status will appear here.</div>
+          </section>
+        </section>
+      </section>
+    </main>
+    <script src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,123 @@
+{
+  "purpose": "Mobile/tablet abliterated model targets for Jin-Function Qur'an full-weight experiments.",
+  "created_for": "local-first Qur'an identity training and later quantized deployment",
+  "important_boundary": "Full-weight training happens on the Mac from train_source_repo safetensors/MLX weights. Phone and tablet builds are deployment exports, usually GGUF/MLX 4-bit, not training sources.",
+  "targets": [
+    {
+      "id": "macbook_arabic_qwen25_7b",
+      "label": "MacBook Arabic test model",
+      "recommended_model": "BinSaqban/Qwen2.5-7B-Instruct-Arabic",
+      "train_source_repo": "BinSaqban/Qwen2.5-7B-Instruct-Arabic",
+      "deploy_repo": "output/models/qwen2_5_7b_instruct_arabic_mlx_4bit",
+      "parameters": "7B",
+      "architecture": "qwen2",
+      "license": "apache-2.0 inherited from Qwen2.5 unless the repo declares otherwise; verify before redistribution",
+      "deployment_quantization": "Local MLX 4-bit path: output/models/qwen2_5_7b_instruct_arabic_mlx_4bit. Keep the fp16 source path for training experiments only if disk allows.",
+      "why": "Arabic-specialized Qwen2.5 Instruct target for testing Qur'an-only Arabic ayah training and multilingual output behavior before smaller-device exports.",
+      "full_weight_training_profile": {
+        "fine_tune_type": "full",
+        "starting_num_layers": 1,
+        "max_seq_length": 768,
+        "learning_rate": "1e-7",
+        "batch_size": 1,
+        "grad_checkpoint": true,
+        "first_limit": 32,
+        "note": "Use as a MacBook experiment. If memory pressure appears, switch to LoRA or fewer layers before trying full-weight updates."
+      }
+    },
+    {
+      "id": "old_phone",
+      "label": "Old phone",
+      "recommended_model": "huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+      "train_source_repo": "huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+      "deploy_repo": "mradermacher/Qwen2.5-0.5B-Instruct-abliterated-v3-GGUF",
+      "parameters": "494M",
+      "architecture": "qwen2",
+      "license": "apache-2.0",
+      "deployment_quantization": "GGUF Q4_K_M or Q3_K_M; use Q2_K only if the device is very memory constrained.",
+      "why": "Smallest useful abliterated general chat model found with Arabic language tags and a clean safetensors training source.",
+      "full_weight_training_profile": {
+        "fine_tune_type": "full",
+        "starting_num_layers": 1,
+        "max_seq_length": 384,
+        "learning_rate": "5e-7",
+        "batch_size": 1,
+        "grad_checkpoint": true,
+        "first_limit": 64
+      }
+    },
+    {
+      "id": "iphone",
+      "label": "Modern iPhone",
+      "recommended_model": "huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+      "train_source_repo": "huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+      "deploy_repo": "mradermacher/Qwen2.5-1.5B-Instruct-abliterated-i1-GGUF",
+      "parameters": "1.54B",
+      "architecture": "qwen2",
+      "license": "apache-2.0",
+      "deployment_quantization": "GGUF Q4_K_M for newer iPhones; Q3_K_M for tighter RAM.",
+      "why": "Best general-purpose size for an iPhone-class local model while still being trainable from full safetensors.",
+      "full_weight_training_profile": {
+        "fine_tune_type": "full",
+        "starting_num_layers": 1,
+        "max_seq_length": 512,
+        "learning_rate": "5e-7",
+        "batch_size": 1,
+        "grad_checkpoint": true,
+        "first_limit": 96
+      }
+    },
+    {
+      "id": "old_tablet",
+      "label": "Old tablet",
+      "recommended_model": "huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+      "train_source_repo": "huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+      "deploy_repo": "mradermacher/Qwen2.5-1.5B-Instruct-abliterated-i1-GGUF",
+      "parameters": "1.54B",
+      "architecture": "qwen2",
+      "license": "apache-2.0",
+      "deployment_quantization": "GGUF Q3_K_M default; fall back to the 0.5B target if RAM is below roughly 4 GB.",
+      "why": "An old tablet can often tolerate more than an old phone, but 1.5B is still small enough to be practical.",
+      "full_weight_training_profile": {
+        "fine_tune_type": "full",
+        "starting_num_layers": 1,
+        "max_seq_length": 512,
+        "learning_rate": "5e-7",
+        "batch_size": 1,
+        "grad_checkpoint": true,
+        "first_limit": 96
+      }
+    },
+    {
+      "id": "ipad",
+      "label": "Modern iPad",
+      "recommended_model": "mlx-community/Qwen2.5-VL-3B-Instruct-abliterated-4bit",
+      "train_source_repo": "mlx-community/Qwen2.5-VL-3B-Instruct-abliterated-4bit",
+      "fallback_train_source_repo": "huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+      "deploy_repo": "mlx-community/Qwen2.5-VL-3B-Instruct-abliterated-4bit",
+      "parameters": "3B-class vision-language model",
+      "architecture": "qwen2_5_vl",
+      "license": "not declared by repo metadata; verify before redistribution",
+      "deployment_quantization": "MLX 4-bit for Apple Silicon/iPad-class testing; GGUF text-only export may require a different conversion path.",
+      "why": "The strongest small abliterated iPad-class option found; useful if vision is desired. For safest full-weight text training, use the 1.5B fallback first.",
+      "full_weight_training_profile": {
+        "fine_tune_type": "full",
+        "starting_num_layers": 1,
+        "max_seq_length": 384,
+        "learning_rate": "2e-7",
+        "batch_size": 1,
+        "grad_checkpoint": true,
+        "first_limit": 32,
+        "note": "Treat as experimental because the available abliterated repo is already 4-bit MLX/VL. Prefer the 1.5B fallback for the first full-weight Qur'an pass."
+      }
+    }
+  ],
+  "source_links": [
+    "https://hf.co/huihui-ai/Qwen2.5-0.5B-Instruct-abliterated-v3",
+    "https://hf.co/mradermacher/Qwen2.5-0.5B-Instruct-abliterated-v3-GGUF",
+    "https://hf.co/huihui-ai/Qwen2.5-1.5B-Instruct-abliterated",
+    "https://hf.co/mradermacher/Qwen2.5-1.5B-Instruct-abliterated-i1-GGUF",
+    "https://hf.co/mlx-community/Qwen2.5-VL-3B-Instruct-abliterated-4bit",
+    "https://hf.co/BinSaqban/Qwen2.5-7B-Instruct-Arabic"
+  ]
+}
