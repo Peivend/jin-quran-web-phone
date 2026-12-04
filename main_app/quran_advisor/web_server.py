@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -14,12 +15,20 @@ from urllib.parse import parse_qs, urlparse
 
 from agent import adapter_chain, api_keys, chat_history, hermes_model, jesus_function, jin2_function, jin_function, jin_settings, models_lab, source_agents, surfer, training_export, translation
 from agent.quran_retriever import list_all_ayat, search_ayat
-from tools import hermes_gateway, image_lab, social_publisher, tts
+from tools import hermes_gateway, image_lab, tts
+
+if hermes_gateway.SOCIAL_PUBLISHER_AVAILABLE:
+    from tools import social_publisher
+else:
+    social_publisher = None
 
 
 ROOT = Path(__file__).resolve().parent
 STATIC_DIR = ROOT / "web"
 JIN_CHAT_JOBS_DIR = ROOT / "output" / "jin_chat_jobs"
+DESKTOP_CHAT_WORKERS: dict[str, subprocess.Popen] = {}
+DESKTOP_CHAT_LOCK = threading.Lock()
+DESKTOP_STOPPING = False
 SOCIAL_DAEMON = {
     "running": False,
     "profile_id": "",
@@ -223,6 +232,25 @@ def read_jin_chat_job(job_id: str) -> dict[str, object]:
         return {"status": "error", "error": f"Could not read chat job: {exc}"}
 
 
+# Hide metadata left in replies by the removed desktop read-aloud feature.
+LEGACY_SPEECH_PROFILE = re.compile(
+    r"(?im)^[ \t]*(?:(?P<fence>`{3,}|~{3,})(?:json)?[ \t]*\r?\n[ \t]*)?"
+    r"(?:\\?[*_`])*Speech-Profile(?:\\?[*_`])*:(?:\\?[*_`])*[ \t]*"
+    r"`?(?:\{[^\r\n]*?\})`?[ \t]*"
+    r"(?(fence)\r?\n[ \t]*(?P=fence)[ \t]*)\r?$"
+)
+
+
+def get_chat_session(session_id: int) -> dict[str, object]:
+    session = chat_history.get_session(session_id)
+    if os.environ.get("JIN_DESKTOP"):
+        for message in session.get("messages", []):
+            if message["role"] == "assistant":
+                message["content"] = LEGACY_SPEECH_PROFILE.sub("", message["content"]).strip()
+                message["audio_url"] = ""
+    return session
+
+
 def run_jin_chat(body: dict[str, object]) -> dict[str, object]:
     raw_attachments = body.get("attachments", [])
     attachments = raw_attachments if isinstance(raw_attachments, list) else []
@@ -238,7 +266,7 @@ def run_jin_chat(body: dict[str, object]) -> dict[str, object]:
         str(body.get("prompt", "")),
         attachments=attachments,
         search_mode=str(body.get("search_mode", "none")),
-        tts=bool(body.get("tts", False)),
+        tts=not os.environ.get("JIN_DESKTOP") and bool(body.get("tts", False)),
         auto_tools_enabled=body.get("auto_tools_enabled", None),
         document_access_enabled=body.get("document_access_enabled", None),
         personal_memory_enabled=body.get("personal_memory_enabled", None),
@@ -281,16 +309,38 @@ def start_jin_chat_job(body: dict[str, object]) -> str:
     job_dir.mkdir(parents=True, exist_ok=True)
     write_json_file(job_dir / "input.json", body)
     write_json_file(job_dir / "status.json", {"status": "starting", "job_id": job_id})
-    stdout = (job_dir / "worker.log").open("ab")
-    process = subprocess.Popen(
-        [sys.executable, str(ROOT / "scripts" / "jin_chat_job_worker.py"), job_id],
-        cwd=str(ROOT),
-        stdout=stdout,
-        stderr=subprocess.STDOUT,
-        start_new_session=True,
-    )
-    write_json_file(job_dir / "status.json", {"status": "running", "job_id": job_id, "pid": process.pid, "pgid": process.pid})
+    desktop = bool(os.environ.get("JIN_DESKTOP"))
+    with DESKTOP_CHAT_LOCK, (job_dir / "worker.log").open("ab") as stdout:
+        if DESKTOP_STOPPING:
+            raise RuntimeError("The Covenant Scroll is closing.")
+        process = subprocess.Popen(
+            [sys.executable, "-B", str(ROOT / "scripts" / "jin_chat_job_worker.py"), job_id],
+            cwd=str(ROOT),
+            stdin=subprocess.DEVNULL,
+            stdout=stdout,
+            stderr=subprocess.STDOUT,
+            start_new_session=os.name != "nt",
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        )
+        if desktop:
+            DESKTOP_CHAT_WORKERS[job_id] = process
+            threading.Thread(target=reap_desktop_chat_worker, args=(job_id, process), daemon=True).start()
     return job_id
+
+
+def reap_desktop_chat_worker(job_id: str, process: subprocess.Popen) -> None:
+    process.wait()
+    with DESKTOP_CHAT_LOCK:
+        DESKTOP_CHAT_WORKERS.pop(job_id, None)
+
+
+def stop_desktop_chat_workers() -> None:
+    global DESKTOP_STOPPING
+    with DESKTOP_CHAT_LOCK:
+        DESKTOP_STOPPING = True
+        workers = list(DESKTOP_CHAT_WORKERS)
+    for job_id in workers:
+        cancel_jin_chat_job(job_id)
 
 
 def cancel_jin_chat_job(job_id: str) -> dict[str, object]:
@@ -303,7 +353,19 @@ def cancel_jin_chat_job(job_id: str) -> dict[str, object]:
         return {"ok": True, **job}
     killed = False
     pgid = int(job.get("pgid") or job.get("pid") or 0)
-    if pgid:
+    if os.environ.get("JIN_DESKTOP"):
+        with DESKTOP_CHAT_LOCK:
+            process = DESKTOP_CHAT_WORKERS.get(safe_job_id)
+            if process is not None and process.poll() is None:
+                try:
+                    if os.name == "nt":
+                        process.terminate()
+                    else:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    killed = True
+                except ProcessLookupError:
+                    pass
+    elif pgid and os.name != "nt":
         try:
             os.killpg(pgid, signal.SIGTERM)
             killed = True
@@ -368,7 +430,10 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             )
             return
         if parsed.path == "/api/hermes/social/status":
-            payload = social_publisher.status()
+            payload = (
+                social_publisher.status() if social_publisher is not None
+                else {"ok": False, "profiles": [], "output": "Social publisher is unavailable in this copy of Jin."}
+            )
             payload["daemon"] = social_daemon_status()
             json_response(self, 200, payload)
             return
@@ -395,6 +460,12 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api/israel/status":
             json_response(self, 200, source_agents.status("israel"))
             return
+        if parsed.path == "/api/yeshua/status":
+            json_response(self, 200, source_agents.status("yeshua"))
+            return
+        if parsed.path == "/api/christ/status":
+            json_response(self, 200, source_agents.status("christ"))
+            return
         if parsed.path == "/api/biblical-jesus/status":
             json_response(self, 200, source_agents.status("biblical_jesus"))
             return
@@ -406,7 +477,7 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/jin/chat-session":
             session_id = int(parse_qs(parsed.query).get("id", ["0"])[0] or "0")
-            json_response(self, 200, chat_history.get_session(session_id))
+            json_response(self, 200, get_chat_session(session_id))
             return
         if parsed.path == "/api/jin/chat-job":
             job_id = parse_qs(parsed.query).get("id", [""])[0]
@@ -417,25 +488,29 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/jesus/chat-session":
             session_id = int(parse_qs(parsed.query).get("id", ["0"])[0] or "0")
-            session = chat_history.get_session(session_id)
+            session = get_chat_session(session_id)
             json_response(self, 200, session if session.get("agent") == "jesus" else {})
             return
-        if parsed.path in {"/api/models/chats", "/api/israel/chats", "/api/biblical-jesus/chats"}:
+        if parsed.path in {"/api/models/chats", "/api/israel/chats", "/api/biblical-jesus/chats", "/api/yeshua/chats", "/api/christ/chats"}:
             agent = {
                 "/api/models/chats": "models",
                 "/api/israel/chats": "israel",
                 "/api/biblical-jesus/chats": "biblical_jesus",
+                "/api/yeshua/chats": "yeshua",
+                "/api/christ/chats": "christ",
             }[parsed.path]
             json_response(self, 200, {"sessions": chat_history.list_sessions(agent=agent)})
             return
-        if parsed.path in {"/api/models/chat-session", "/api/israel/chat-session", "/api/biblical-jesus/chat-session"}:
+        if parsed.path in {"/api/models/chat-session", "/api/israel/chat-session", "/api/biblical-jesus/chat-session", "/api/yeshua/chat-session", "/api/christ/chat-session"}:
             session_id = int(parse_qs(parsed.query).get("id", ["0"])[0] or "0")
             expected_agent = {
                 "/api/models/chat-session": "models",
                 "/api/israel/chat-session": "israel",
                 "/api/biblical-jesus/chat-session": "biblical_jesus",
+                "/api/yeshua/chat-session": "yeshua",
+                "/api/christ/chat-session": "christ",
             }[parsed.path]
-            session = chat_history.get_session(session_id)
+            session = get_chat_session(session_id)
             json_response(self, 200, session if session.get("agent") == expected_agent else {})
             return
         if parsed.path == "/api/adapter-chain/status":
@@ -517,6 +592,9 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
                 result = hermes_gateway.gateway_placeholder(str(body.get("tool_id", "")), str(body.get("payload", "")))
                 json_response(self, 200, result)
                 return
+            if parsed.path.startswith("/api/hermes/social/") and social_publisher is None:
+                json_response(self, 503, {"ok": False, "output": "Social publisher is unavailable in this copy of Jin."})
+                return
             if parsed.path == "/api/hermes/social/command":
                 json_response(self, 200, social_publisher.handle_command(str(body.get("payload", ""))))
                 return
@@ -582,7 +660,7 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
                     str(body.get("prompt", "")),
                     attachments=attachments,
                     search_mode=str(body.get("search_mode", "none")),
-                    tts=bool(body.get("tts", False)),
+                    tts=not os.environ.get("JIN_DESKTOP") and bool(body.get("tts", False)),
                     auto_tools_enabled=bool(body.get("auto_tools_enabled", True)),
                     document_access_enabled=bool(body.get("document_access_enabled", True)),
                     enabled_tools=enabled_tools,
@@ -617,11 +695,13 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
                 result["session_id"] = int(session["id"])
                 json_response(self, 200, result)
                 return
-            if parsed.path in {"/api/models/chat", "/api/israel/chat", "/api/biblical-jesus/chat"}:
+            if parsed.path in {"/api/models/chat", "/api/israel/chat", "/api/biblical-jesus/chat", "/api/yeshua/chat", "/api/christ/chat"}:
                 agent_key = {
                     "/api/models/chat": "models",
                     "/api/israel/chat": "israel",
                     "/api/biblical-jesus/chat": "biblical_jesus",
+                    "/api/yeshua/chat": "yeshua",
+                    "/api/christ/chat": "christ",
                 }[parsed.path]
                 raw_attachments = body.get("attachments", [])
                 attachments = raw_attachments if isinstance(raw_attachments, list) else []
@@ -637,7 +717,7 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
                     user_prompt=str(body.get("prompt", "")),
                     attachments=attachments,
                     search_mode=str(body.get("search_mode", "none")),
-                    tts=bool(body.get("tts", False)),
+                    tts=not os.environ.get("JIN_DESKTOP") and bool(body.get("tts", False)),
                     auto_tools_enabled=bool(body.get("auto_tools_enabled", True)),
                     document_access_enabled=bool(body.get("document_access_enabled", True)),
                     enabled_tools=enabled_tools,
@@ -691,11 +771,13 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/jesus/chats/new":
                 json_response(self, 200, chat_history.create_session(agent="jesus", title=str(body.get("title", "New chat"))))
                 return
-            if parsed.path in {"/api/models/chats/new", "/api/israel/chats/new", "/api/biblical-jesus/chats/new"}:
+            if parsed.path in {"/api/models/chats/new", "/api/israel/chats/new", "/api/biblical-jesus/chats/new", "/api/yeshua/chats/new", "/api/christ/chats/new"}:
                 agent = {
                     "/api/models/chats/new": "models",
                     "/api/israel/chats/new": "israel",
                     "/api/biblical-jesus/chats/new": "biblical_jesus",
+                    "/api/yeshua/chats/new": "yeshua",
+                    "/api/christ/chats/new": "christ",
                 }[parsed.path]
                 json_response(self, 200, chat_history.create_session(agent=agent, title=str(body.get("title", "New chat"))))
                 return
@@ -849,12 +931,14 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
                 session_id = int(parse_qs(parsed.query).get("id", ["0"])[0] or "0")
                 json_response(self, 200, chat_history.delete_session(session_id, agent="jesus"))
                 return
-            if parsed.path in {"/api/models/chat-session", "/api/israel/chat-session", "/api/biblical-jesus/chat-session"}:
+            if parsed.path in {"/api/models/chat-session", "/api/israel/chat-session", "/api/biblical-jesus/chat-session", "/api/yeshua/chat-session", "/api/christ/chat-session"}:
                 session_id = int(parse_qs(parsed.query).get("id", ["0"])[0] or "0")
                 agent = {
                     "/api/models/chat-session": "models",
                     "/api/israel/chat-session": "israel",
                     "/api/biblical-jesus/chat-session": "biblical_jesus",
+                    "/api/yeshua/chat-session": "yeshua",
+                    "/api/christ/chat-session": "christ",
                 }[parsed.path]
                 json_response(self, 200, chat_history.delete_session(session_id, agent=agent))
                 return
@@ -866,7 +950,7 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
         if path == "/":
             path = "/index.html"
         target = (STATIC_DIR / path.lstrip("/")).resolve()
-        if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.exists():
+        if STATIC_DIR.resolve() not in target.parents or not target.is_file():
             self.send_error(404)
             return
         content_type = "text/html; charset=utf-8"
@@ -874,6 +958,8 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             content_type = "text/css; charset=utf-8"
         elif target.suffix == ".js":
             content_type = "text/javascript; charset=utf-8"
+        elif target.suffix == ".png":
+            content_type = "image/png"
         data = target.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", content_type)
@@ -884,6 +970,9 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def serve_tts_media(self, path: str, head_only: bool = False) -> None:
+        if os.environ.get("JIN_DESKTOP"):
+            self.send_error(404)
+            return
         name = Path(path).name
         target = (tts.OUTPUT_DIR / name).resolve()
         if tts.OUTPUT_DIR.resolve() not in target.parents or not target.exists():
@@ -891,7 +980,7 @@ class QuranAdvisorHandler(BaseHTTPRequestHandler):
             return
         data = target.read_bytes()
         self.send_response(200)
-        content_type = "audio/mp4" if target.suffix.lower() == ".m4a" else "audio/aiff"
+        content_type = {".m4a": "audio/mp4", ".wav": "audio/wav"}.get(target.suffix.lower(), "audio/aiff")
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()

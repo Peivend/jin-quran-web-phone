@@ -1,47 +1,28 @@
-# Standalone Jin Phone App
+# Jin and Yeshua phone web launcher
 
-This is a separate local app copied from the Jin page surface. It does not expose tools, uploads, mic controls, or the other agent tabs. It keeps the language selector.
+For the installable Android and iPhone apps, see the [native setup guide](native/README.md).
 
-Run it from the workspace root:
+The phone app uses the existing Jin and Yeshua prompt builders and language selection. Choose **Jin** or **Yeshua** in the top-right dropdown. Each has its own saved chats, and existing phone chats appear under Jin.
 
-```bash
-jin_mobile_app/scripts/run_phone_app.sh
-```
+Both use the same Huihui Qwen3.5 2B Q4_K_M weights through llama.cpp. This is the base abliterated model with the page's persona prompts. The desktop's specialized 9B adapters and full-corpus training are separate from these weights.
 
-Then open one of the printed URLs.
+## Run on Android
 
-For your phone, keep the Mac and phone on the same Wi-Fi and open:
-
-```text
-http://<your-mac-lan-ip>:8787/
-```
-
-The app uses the existing Jin engine and Arabic Qur'an identity memory from `quran_advisor`, but keeps its own lightweight chat list in `jin_mobile_app/memory/chat_sessions.json`.
-
-## Phone-local model
-
-Opening this app from a phone is not the same thing as running the model on the phone. The current app is a local-network web app: the phone opens the UI, while inference still runs on the Mac.
-
-True phone-local inference needs:
-
-1. A quantized phone model bundle, preferably GGUF for the first pass.
-2. A native phone runtime, such as an iOS or Android app embedding an on-device LLM engine.
-3. The same Jin prompt/memory contract wired to that native runtime.
-
-The bundle target is:
-
-```text
-jin_mobile_app/model/jin-phone-model.gguf
-```
-
-After you have a `.gguf` model file, copy it into the app manifest with:
+Use Termux on a 64-bit Android phone and keep the checkout in Termux's private storage. Install Python, curl, and a llama.cpp build with Qwen3.5 support:
 
 ```bash
-jin_mobile_app/scripts/prepare_phone_model_bundle.py /path/to/model.gguf
+pkg install python curl llama-cpp
 ```
 
-The current recommended first phone target is the `old_phone` 0.5B target from:
+From the repo root in Termux, run:
 
-```text
-quran_advisor/models/mobile_abliterated_targets.json
+```bash
+python3 phone_app/scripts/prepare_phone_model_bundle.py
+bash ./run_phone_app.sh
 ```
+
+The first command downloads and verifies the 1.27 GB GGUF. You can also copy the verified `phone_app/model/jin-phone-model.gguf` from your computer into the same path on the phone. For a build from source, set `JIN_PHONE_LLAMA_SERVER` to the absolute path to its `llama-server` executable.
+
+Open **http://127.0.0.1:8787/** in the browser **on the phone**. Keep the launcher running in Termux. The UI, chat storage, and model run on the phone, and chat works offline after setup. This launch path targets Android. It requires a local runtime and a Python host if used on another platform.
+
+Saved chats live in `phone_app/memory/chat_sessions.json`. Stop dismisses the pending response and discards its output. The runtime may finish the generation in the background.

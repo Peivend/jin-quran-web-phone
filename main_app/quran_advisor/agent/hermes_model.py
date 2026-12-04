@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 JIN_DIMENSION_QURAN_9B_MODEL = "jin:dimension-quran-9b"
-DEFAULT_LOCAL_MODEL = JIN_DIMENSION_QURAN_9B_MODEL
+DEFAULT_LOCAL_MODEL = "huihui_ai/qwen3.5-abliterated:9b"
 DEFAULT_LOCAL_BASE_URL = "http://127.0.0.1:11434"
 DEFAULT_HERMES_BRIDGE_URL = "http://127.0.0.1:11435/v1"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
@@ -341,10 +341,15 @@ def generate_with_hermes_bridge(
         "stream": False,
         "temperature": temperature,
     }
+    headers = {"Content-Type": "application/json"}
+    desktop_key = os.environ.get("JIN_DESKTOP_MODEL_KEY")
+    if desktop_key:
+        headers["Authorization"] = f"Bearer {desktop_key}"
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     request = urllib.request.Request(
         f"{base_url}/chat/completions",
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     try:
@@ -454,7 +459,9 @@ def runtime_status() -> dict[str, object]:
 
     model = selected_model()
     key_status = api_keys.status()["services"]
-    model_options = {model, DEFAULT_LOCAL_MODEL, JIN_DIMENSION_QURAN_9B_MODEL}
+    model_options = {model, DEFAULT_LOCAL_MODEL}
+    if not os.environ.get("JIN_DESKTOP"):
+        model_options.add(JIN_DIMENSION_QURAN_9B_MODEL)
     return {
         "model": model,
         "model_options": sorted(model_options),

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -10,13 +11,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from agent.hermes_model import DEFAULT_LOCAL_MODEL, JIN_DIMENSION_QURAN_9B_MODEL
 
-JIN_DIMENSION_QURAN_9B_MODEL = "jin:dimension-quran-9b"
-DEFAULT_MODEL = os.environ.get("QURAN_ADVISOR_HERMES_MODEL", JIN_DIMENSION_QURAN_9B_MODEL)
+
+DEFAULT_MODEL = os.environ.get("QURAN_ADVISOR_HERMES_MODEL", DEFAULT_LOCAL_MODEL)
 MLX_FALLBACK_MODEL = JIN_DIMENSION_QURAN_9B_MODEL
-JIN_DIMENSION_QURAN_9B_BASE_MODEL = (
-    "/Users/peivendghayori/.cache/huggingface/hub/models--huihui-ai--Huihui-Qwen3.5-9B-abliterated-mlx-4bit/"
-    "snapshots/151c6e0e2fc0683f246e26b04436c1d467281562"
+JIN_DIMENSION_QURAN_9B_BASE_MODEL = os.environ.get(
+    "JIN_MLX_BASE_MODEL",
+    str(
+        Path.home()
+        / ".cache/huggingface/hub/models--huihui-ai--Huihui-Qwen3.5-9B-abliterated-mlx-4bit"
+        / "snapshots/151c6e0e2fc0683f246e26b04436c1d467281562"
+    ),
 )
 DIMENSION_MODEL_CONFIGS = {
     JIN_DIMENSION_QURAN_9B_MODEL: {
@@ -25,9 +31,9 @@ DIMENSION_MODEL_CONFIGS = {
     },
 }
 MODEL_OPTIONS = sorted({DEFAULT_MODEL, JIN_DIMENSION_QURAN_9B_MODEL})
+HUIHUI_CHAT_URL = os.environ.get("JIN_HUIHUI_CHAT_URL")
 OLLAMA_URL = "http://127.0.0.1:11434"
 ROOT = Path(__file__).resolve().parent
-MLX_GENERATE = "/Library/Frameworks/Python.framework/Versions/3.13/bin/mlx_lm.generate"
 DEFAULT_MLX_TIMEOUT_SECONDS = 240
 MLX_LOCK = threading.Lock()
 
@@ -76,7 +82,7 @@ def _ollama_chat(
 
 def _model_path(model: str) -> Path:
     if model in DIMENSION_MODEL_CONFIGS:
-        candidate = Path(str(DIMENSION_MODEL_CONFIGS[model]["base_model"]))
+        candidate = Path(str(DIMENSION_MODEL_CONFIGS[model]["base_model"])).expanduser()
         return candidate if candidate.is_absolute() else ROOT / candidate
     candidate = Path(model).expanduser()
     if not candidate.is_absolute():
@@ -135,10 +141,18 @@ def _mlx_generate(model: str, messages: list[dict[str, str]], options: dict[str,
     timeout_seconds = _mlx_timeout_seconds()
     temperature = str(options.get("temperature", 0.3))
     system_prompt, prompt = _messages_to_mlx_prompt_parts(messages)
+    model_path = _model_path(model)
+    if not model_path.is_dir():
+        raise FileNotFoundError(
+            f"Jin's MLX base model is missing at {model_path}. "
+            "Set JIN_MLX_BASE_MODEL to the directory containing the matching model weights."
+        )
     command = [
-        MLX_GENERATE,
+        sys.executable,
+        "-m",
+        "mlx_lm.generate",
         "--model",
-        str(_model_path(model)),
+        str(model_path),
         "--prompt",
         prompt,
         "--max-tokens",
@@ -210,6 +224,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
             if not isinstance(messages, list):
                 raise ValueError("messages must be a list")
             model = str(body.get("model") or DEFAULT_MODEL)
+            if model == DEFAULT_LOCAL_MODEL and HUIHUI_CHAT_URL:
+                self._huihui_chat(body)
+                return
             stream = bool(body.get("stream", False))
             options = {}
             if "temperature" in body:
@@ -221,6 +238,26 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 self._full_chat(model, messages, options)
         except Exception as exc:
             _json_response(self, 500, {"error": {"message": str(exc), "type": "bridge_error"}})
+
+    def _huihui_chat(self, body: dict[str, object]) -> None:
+        payload = {**body, "chat_template_kwargs": {"enable_thinking": False}}
+        request = urllib.request.Request(
+            HUIHUI_CHAT_URL,
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=_mlx_timeout_seconds()) as response:
+            if not body.get("stream"):
+                _json_response(self, 200, json.load(response))
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            for line in response:
+                self.wfile.write(line)
+                self.wfile.flush()
 
     def _full_chat(self, model: str, messages: list[dict[str, str]], options: dict[str, object]) -> None:
         warnings: list[str] = []
@@ -242,6 +279,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 completion_tokens = int(raw.get("eval_count", 0))
                 finish_reason = raw.get("done_reason", "stop")
             except Exception:
+                if model == DEFAULT_LOCAL_MODEL:
+                    raise
                 model = MLX_FALLBACK_MODEL
                 content, warning = _mlx_generate(model, messages, options)
                 if warning:

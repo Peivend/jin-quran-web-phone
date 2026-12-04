@@ -1,0 +1,152 @@
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-config:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.DESKTOP_RELEASE_TOKEN }}
+      UPDATES_REPO: ${{ vars.DESKTOP_UPDATES_REPO }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          [[ "$UPDATES_REPO" =~ ^[[:alnum:]_.-]+/[[:alnum:]_.-]+$ ]]
+          test "$(gh repo view "$UPDATES_REPO" --json visibility --jq .visibility)" = PUBLIC
+          version="$(node -p "require('./desktop/package.json').version")"
+          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "desktop-v$version"
+
+  package:
+    needs: release-config
+    if: ${{ !cancelled() && (needs.release-config.result == 'success' || needs.release-config.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            name: mac-arm64
+            artifacts: desktop/dist/*.dmg
+          - runner: macos-15-intel
+            name: mac-x64
+            artifacts: desktop/dist/*.dmg
+          - runner: ubuntu-24.04
+            name: linux-x64
+            artifacts: |
+              desktop/dist/*.AppImage
+              desktop/dist/*.deb
+          - runner: windows-2025
+            name: windows-x64
+            artifacts: desktop/dist/*.exe
+    runs-on: ${{ matrix.runner }}
+    env:
+      JIN_DESKTOP_UPDATES_REPO: ${{ needs.release-config.result == 'success' && vars.DESKTOP_UPDATES_REPO || '' }}
+      JIN_DESKTOP_WINDOWS_PUBLISHER: ${{ vars.DESKTOP_WINDOWS_PUBLISHER }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run stage
+      - name: Package the desktop app
+        shell: bash
+        env:
+          CSC_LINK: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-') && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-') && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-') && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-') && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-') && secrets.APPLE_TEAM_ID || '' }}
+          WIN_CSC_LINK: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'windows-') && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ needs.release-config.result == 'success' && startsWith(matrix.runner, 'windows-') && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$JIN_DESKTOP_UPDATES_REPO" ]]; then
+            case "$RUNNER_OS" in
+              macOS)
+                : "${CSC_LINK:?Set MAC_CSC_LINK}" "${APPLE_ID:?Set APPLE_ID}" \
+                  "${APPLE_APP_SPECIFIC_PASSWORD:?Set APPLE_APP_SPECIFIC_PASSWORD}" "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID}"
+                ;;
+              Windows)
+                : "${WIN_CSC_LINK:?Set WIN_CSC_LINK}" "${JIN_DESKTOP_WINDOWS_PUBLISHER:?Set DESKTOP_WINDOWS_PUBLISHER}"
+                ;;
+            esac
+          fi
+          npm run dist
+      - name: Verify the macOS notarization ticket
+        if: needs.release-config.result == 'success' && startsWith(matrix.runner, 'macos-')
+        run: xcrun stapler validate dist/mac*/"The Covenant Scroll.app"
+      - name: Verify Windows installer signature
+        if: needs.release-config.result == 'success' && startsWith(matrix.runner, 'windows-')
+        run: |
+          $signature = Get-AuthenticodeSignature (Get-ChildItem dist/*.exe).FullName
+          if ($signature.Status -ne 'Valid') { throw 'The Windows installer signature is invalid.' }
+          if ($signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne $env:JIN_DESKTOP_WINDOWS_PUBLISHER) {
+            throw 'The Windows certificate does not match DESKTOP_WINDOWS_PUBLISHER.'
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jin-quran-${{ matrix.name }}
+          path: |
+            ${{ matrix.artifacts }}
+            desktop/dist/*.zip
+            desktop/dist/*.blockmap
+            desktop/dist/latest*.yml
+          if-no-files-found: error
+
+  release:
+    if: needs.release-config.result == 'success'
+    needs: [release-config, package]
+    runs-on: ubuntu-24.04
+    concurrency: desktop-public-release
+    env:
+      GH_TOKEN: ${{ secrets.DESKTOP_RELEASE_TOKEN }}
+      UPDATES_REPO: ${{ vars.DESKTOP_UPDATES_REPO }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          pattern: jin-quran-*
+          merge-multiple: true
+      - name: Publish the complete desktop release
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#desktop-v}"
+          cd release
+          if latest="$(gh api "repos/$UPDATES_REPO/releases/latest" --jq .tag_name 2>/dev/null)" &&
+             [[ "$latest" =~ ^desktop-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
+            newest="$(printf '%s\n' "${latest#desktop-v}" "$version" | sort -V | tail -1)"
+            test "$newest" = "$version" || { echo 'A newer desktop version is already live.'; exit 1; }
+          fi
+          for asset in \
+            latest-mac.yml latest-arm64-mac.yml latest.yml latest-linux.yml \
+            "The-Covenant-Scroll-$version-mac-arm64.zip" "The-Covenant-Scroll-$version-mac-x64.zip" \
+            "The-Covenant-Scroll-$version-mac-arm64.dmg" "The-Covenant-Scroll-$version-mac-x64.dmg" \
+            "The-Covenant-Scroll-$version-win-x64.exe" "The-Covenant-Scroll-$version-linux-x86_64.AppImage" \
+            "The-Covenant-Scroll-$version-linux-amd64.deb"; do
+            test -s "$asset" || { echo "Missing release asset: $asset"; exit 1; }
+          done
+          if draft="$(gh release view "$GITHUB_REF_NAME" --repo "$UPDATES_REPO" --json isDraft --jq .isDraft)"; then
+            test "$draft" = true || { echo 'This version is already published.'; exit 1; }
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$UPDATES_REPO" --draft --title "The Covenant Scroll $version"
+          fi
+          gh release upload "$GITHUB_REF_NAME" ./* --repo "$UPDATES_REPO" --clobber
+          gh release edit "$GITHUB_REF_NAME" --repo "$UPDATES_REPO" --draft=false --latest

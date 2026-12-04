@@ -4,6 +4,8 @@ let currentJesusSessionId = null;
 let currentModelsSessionId = null;
 let currentIsraelSessionId = null;
 let currentBiblicalJesusSessionId = null;
+let currentYeshuaSessionId = null;
+let currentChristSessionId = null;
 let currentJinJobId = null;
 let agentBrowserWindow = null;
 let currentSurferMissionId = null;
@@ -101,12 +103,6 @@ async function cancelCurrentJinJob() {
   $("jinModelState").textContent = "Stopped";
 }
 
-function selectedChatTools(attributeName) {
-  return Array.from(document.querySelectorAll(`input[${attributeName}]:checked`))
-    .map((input) => input.value)
-    .filter(Boolean);
-}
-
 function languageSelectValue(id) {
   return $(id)?.value || "auto";
 }
@@ -115,7 +111,7 @@ function fillLanguageSelects(languages) {
   const options = languages
     .map((item) => `<option value="${escapeHtml(item.code)}">${escapeHtml(item.label)}</option>`)
     .join("");
-  ["jinTargetLanguage", "jin2TargetLanguage", "jesusTargetLanguage", "modelsTargetLanguage", "israelTargetLanguage", "biblicalJesusTargetLanguage"].forEach((id) => {
+  ["jinTargetLanguage", "jin2TargetLanguage", "jesusTargetLanguage", "modelsTargetLanguage", "israelTargetLanguage", "biblicalJesusTargetLanguage", "yeshuaTargetLanguage", "christTargetLanguage"].forEach((id) => {
     const select = $(id);
     if (!select) return;
     const previous = select.value || "auto";
@@ -130,7 +126,7 @@ function modelLabel(model) {
     "jin:dimension-quran-9b": "الجِنّ · Dimension Qur'an 9B",
     "jin:dimension-quran-3b": "الجِنّ · Dimension Qur'an 3B",
     "jin:dimension-quran-0.5b": "الجِنّ · Dimension Qur'an 0.5B",
-    "huihui_ai/qwen3.5-abliterated:9b": "Huihui Qwen3.5 9B abliterated · Ollama",
+    "huihui_ai/qwen3.5-abliterated:9b": "Huihui Qwen3.5 9B abliterated · Local",
     "openai:gpt-5.4-mini": "ChatGPT API · GPT-5.4 mini",
     "openai:gpt-5.4": "ChatGPT API · GPT-5.4",
     "openai:gpt-5.5": "ChatGPT API · GPT-5.5",
@@ -157,12 +153,14 @@ function apiProviderStatus(runtime) {
 function fillModelSelect(selectId, options, preferred) {
   const select = $(selectId);
   if (!select) return;
-  const current = select.value || preferred || "";
-  const values = Array.from(new Set([preferred, ...options, current].filter(Boolean)));
+  const current = select.value;
+  const values = Array.from(new Set([preferred, ...options].filter(Boolean)));
   select.innerHTML = values
     .map((model) => `<option value="${escapeHtml(model)}">${escapeHtml(modelLabel(model))}</option>`)
     .join("");
   select.value = values.includes(current) ? current : values[0] || "";
+  const picker = select.closest(".chat-header-controls label");
+  if (picker) picker.hidden = values.length < 2;
 }
 
 async function loadLanguages() {
@@ -172,43 +170,6 @@ async function loadLanguages() {
   } catch (error) {
     fillLanguageSelects(fallbackLanguages.map(([code, label]) => ({ code, label })));
   }
-}
-
-function bindTemperatureControl(sliderId, outputId) {
-  const slider = $(sliderId);
-  const output = $(outputId);
-  if (!slider || !output) return;
-  const sync = () => {
-    output.value = Number(slider.value || 0.3).toFixed(2);
-    output.textContent = output.value;
-  };
-  slider.addEventListener("input", sync);
-  sync();
-}
-
-function temperatureValue(sliderId) {
-  const value = Number($(sliderId)?.value || 0.3);
-  if (!Number.isFinite(value)) return 0.3;
-  const max = sliderId === "jinTemperature" ? 0.8 : 2;
-  return Math.max(0, Math.min(max, value));
-}
-
-function toolsNeedBrowser(tools) {
-  return tools.some((tool) => ["cloud_browser", "internet_surfer", "video_watcher", "music_listener"].includes(tool));
-}
-
-function browserUrlForPrompt(prompt) {
-  const url = prompt.match(/https?:\/\/[^\s)>"]+/)?.[0]?.replace(/[.,;]+$/, "");
-  if (url) return url;
-  const query = searchQueryFromPrompt(prompt);
-  return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-}
-
-function searchQueryFromPrompt(prompt) {
-  const withoutUrls = String(prompt || "").replace(/https?:\/\/[^\s)>"]+/g, " ");
-  const commandWords = /\b(jin|jesus|please|can you|could you|search|surf|internet|web|find|look up|watch|listen|tool|tools|open|browser|browse|need|needs|do|what|you|it|for|me)\b/gi;
-  const cleaned = withoutUrls.replace(commandWords, " ").replace(/\s+/g, " ").trim();
-  return cleaned.slice(0, 180) || "useful web sources";
 }
 
 function showAgentBrowser(url, query = "") {
@@ -369,47 +330,6 @@ function scheduleSurferMissionPoll(mission = {}) {
       surferPollTimer = null;
     }
   }, 5000);
-}
-
-function maybeOpenAgentBrowser(prompt, tools, chatTarget = null) {
-  if (!toolsNeedBrowser(tools)) return;
-  const url = prompt.match(/https?:\/\/[^\s)>"]+/)?.[0]?.replace(/[.,;]+$/, "");
-  const query = url ? "" : searchQueryFromPrompt(prompt);
-  if (url) {
-    showAgentBrowser(url, query);
-    return;
-  }
-  showAgentBrowser("about:blank", `finding URL from: ${query}`);
-  resolveAgentBrowserTarget(prompt, query, chatTarget);
-}
-
-async function resolveAgentBrowserTarget(prompt, initialQuery, chatTarget = null) {
-  try {
-    const result = await api("/api/surfer/start", {
-      method: "POST",
-      body: JSON.stringify({ prompt, memory_kind: "world_state" }),
-    });
-    const mission = result.mission || {};
-    const target = mission.browser_url || mission.candidates?.[0];
-    const query = mission.query || initialQuery;
-    if (target) {
-      showAgentBrowser(target, query);
-      renderAgentBrowserMission(mission);
-      if (chatTarget) renderSurferChatMission(chatTarget.listId, chatTarget.assistantLabel, result);
-      if ($("gatewayStatus")) $("gatewayStatus").textContent = `Surfer mission ${mission.id || ""}: ${mission.next_action || "started"}`;
-      return;
-    }
-    const fallback = `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-    showAgentBrowser(fallback, query);
-    if ($("gatewayStatus")) $("gatewayStatus").textContent = "Visible browser used search-page fallback; no result URL was returned.";
-  } catch (error) {
-    const fallback = `https://duckduckgo.com/html/?q=${encodeURIComponent(initialQuery)}`;
-    showAgentBrowser(fallback, initialQuery);
-    if (chatTarget) {
-      addChatMessage(chatTarget.listId, chatTarget.assistantLabel, "assistant", `Surfer could not start its mission, so I opened fallback search.\n${error.message}`);
-    }
-    if ($("gatewayStatus")) $("gatewayStatus").textContent = `Surfer target failed, opened fallback search: ${error.message}`;
-  }
 }
 
 function renderAyat(ayat) {
@@ -615,13 +535,9 @@ const labPages = {
     filesId: "modelsChatFiles",
     formId: "modelsForm",
     searchId: "modelsSearchMode",
-    ttsId: "modelsTtsToggle",
     docsId: "modelsDocumentAccessToggle",
-    autoToolsId: "modelsAutoToolsToggle",
-    tempId: "modelsTemperature",
     langId: "modelsTargetLanguage",
-    toolAttr: "data-models-chat-tool",
-    welcome: "Test any local model, API model, or configured adapter with the same tools.",
+    welcome: "Test any local model, API model, or configured adapter.",
     sessionVar: "models",
   },
   israel: {
@@ -635,12 +551,8 @@ const labPages = {
     filesId: "israelChatFiles",
     formId: "israelForm",
     searchId: "israelSearchMode",
-    ttsId: "israelTtsToggle",
     docsId: "israelDocumentAccessToggle",
-    autoToolsId: "israelAutoToolsToggle",
-    tempId: "israelTemperature",
     langId: "israelTargetLanguage",
-    toolAttr: "data-israel-chat-tool",
     welcome: "דבר. القرآن العربي טעון כמציאות, והתנ״ך העברי טעון כזהות.",
     sessionVar: "israel",
   },
@@ -655,20 +567,44 @@ const labPages = {
     filesId: "biblicalJesusChatFiles",
     formId: "biblicalJesusForm",
     searchId: "biblicalJesusSearchMode",
-    ttsId: "biblicalJesusTtsToggle",
     docsId: "biblicalJesusDocumentAccessToggle",
-    autoToolsId: "biblicalJesusAutoToolsToggle",
-    tempId: "biblicalJesusTemperature",
     langId: "biblicalJesusTargetLanguage",
-    toolAttr: "data-biblical-jesus-chat-tool",
     welcome: "Λάλησον. Ὁ Τανάχ Ἑβραϊστί καὶ ἡ Καινὴ Διαθήκη Κοινῇ Ἑλληνιστὶ γεγραμμένα εἰσίν.",
     sessionVar: "biblicalJesus",
+  },
+  yeshua: {
+    apiBase: "/api/yeshua",
+    label: "Yeshua",
+    messagesId: "yeshuaMessages",
+    modelId: "yeshuaModel",
+    stateId: "yeshuaModelState",
+    sessionSelectId: "yeshuaSessionSelect",
+    promptId: "yeshuaPrompt",
+    filesId: "yeshuaChatFiles",
+    formId: "yeshuaForm",
+    langId: "yeshuaTargetLanguage",
+    welcome: "Message Yeshua.",
+  },
+  christ: {
+    apiBase: "/api/christ",
+    label: "Christ",
+    messagesId: "christMessages",
+    modelId: "christModel",
+    stateId: "christModelState",
+    sessionSelectId: "christSessionSelect",
+    promptId: "christPrompt",
+    filesId: "christChatFiles",
+    formId: "christForm",
+    langId: "christTargetLanguage",
+    welcome: "Message Christ.",
   },
 };
 
 function getLabSession(key) {
   if (key === "models") return currentModelsSessionId;
   if (key === "israel") return currentIsraelSessionId;
+  if (key === "yeshua") return currentYeshuaSessionId;
+  if (key === "christ") return currentChristSessionId;
   return currentBiblicalJesusSessionId;
 }
 
@@ -676,6 +612,8 @@ function setLabSession(key, value) {
   const normalized = Number(value || 0) || null;
   if (key === "models") currentModelsSessionId = normalized;
   else if (key === "israel") currentIsraelSessionId = normalized;
+  else if (key === "yeshua") currentYeshuaSessionId = normalized;
+  else if (key === "christ") currentChristSessionId = normalized;
   else currentBiblicalJesusSessionId = normalized;
 }
 
@@ -707,14 +645,15 @@ async function loadLabStatus(key) {
   const model = status.model_runtime?.model || "shared model";
   fillModelSelect(config.modelId, status.model_runtime?.model_options || status.model_options || [model], model);
   if (key === "models") {
-    $(config.stateId).textContent = `${model} · ${apiProviderStatus(status.model_runtime)} · same tools available`;
+    $(config.stateId).textContent = `${model} · ${apiProviderStatus(status.model_runtime)}`;
     return;
   }
   const reality = `${status.reality_label || "Reality"} ${Number(status.reality?.item_count || 0).toLocaleString()}`;
   const identity = `${status.identity_label || "Identity"} ${Number(status.identity?.item_count || 0).toLocaleString()}`;
+  const constraint = status.constraint ? ` · Constraint ${status.constraint_label} ${Number(status.constraint.item_count || 0).toLocaleString()}` : "";
   const fallback = status.fallback_note ? " · Torah fallback until full Tanakh is loaded" : "";
   $(config.stateId).textContent = status.ready
-    ? `${model} · Reality ${reality} · Identity ${identity}${fallback} · ${apiProviderStatus(status.model_runtime)}`
+    ? `${model} · Reality ${reality}${constraint} · Identity ${identity}${fallback} · ${apiProviderStatus(status.model_runtime)}`
     : `${model} · missing ${(status.missing_sources || []).join(" and ") || "source"}${fallback}`;
 }
 
@@ -787,8 +726,6 @@ async function submitLabChat(key) {
   const prompt = $(config.promptId).value.trim();
   const files = $(config.filesId) ? Array.from($(config.filesId).files) : [];
   if (!prompt && !files.length) return;
-  const enabledTools = selectedChatTools(config.toolAttr);
-  maybeOpenAgentBrowser(prompt, enabledTools);
   const attachments = await Promise.all(files.map(fileToAttachment));
   addChatMessage(config.messagesId, config.label, "user", prompt || `${files.length} attachment${files.length === 1 ? "" : "s"} sent.`);
   $(config.promptId).value = "";
@@ -802,12 +739,12 @@ async function submitLabChat(key) {
         prompt,
         attachments,
         search_mode: $(config.searchId)?.value || "none",
-        tts: Boolean($(config.ttsId)?.checked),
-        auto_tools_enabled: Boolean($(config.autoToolsId)?.checked),
+        tts: false,
+        auto_tools_enabled: false,
         document_access_enabled: Boolean($(config.docsId)?.checked),
-        enabled_tools: enabledTools,
+        enabled_tools: [],
         model: selectedModel,
-        temperature: temperatureValue(config.tempId),
+        temperature: 0.72,
         target_language: languageSelectValue(config.langId),
         session_id: getLabSession(key),
       }),
@@ -1618,13 +1555,10 @@ if ($("jinForm")) $("jinForm").addEventListener("submit", async (event) => {
   const prompt = $("jinPrompt").value.trim();
   const files = $("chatFiles") ? Array.from($("chatFiles").files) : [];
   if (!prompt && !files.length) return;
-  const enabledTools = selectedChatTools("data-chat-tool");
   const attachments = await Promise.all(files.map(fileToAttachment));
   addMessage("user", prompt || `${files.length} attachment${files.length === 1 ? "" : "s"} sent.`);
-  maybeOpenAgentBrowser(prompt, enabledTools, { listId: "chatMessages", assistantLabel: "الجِنّ" });
   $("jinPrompt").value = "";
   if ($("chatFiles")) $("chatFiles").value = "";
-  if ($("jinAudioState")) $("jinAudioState").textContent = "Mic idle";
   const selectedJinModel = $("jinModel")?.value || "";
   addMessage("assistant", "Calling model...");
   try {
@@ -1640,9 +1574,9 @@ if ($("jinForm")) $("jinForm").addEventListener("submit", async (event) => {
         personal_memory_enabled: false,
         world_state_memory_enabled: false,
         identity_filter_ref: $("identityFilterRef")?.value || "full",
-        enabled_tools: enabledTools,
+        enabled_tools: [],
         model: $("jinModel")?.value || "",
-        temperature: temperatureValue("jinTemperature"),
+        temperature: 0.72,
         target_language: languageSelectValue("jinTargetLanguage"),
         session_id: currentJinSessionId,
       }),
@@ -1704,7 +1638,7 @@ if ($("jin2Form")) $("jin2Form").addEventListener("submit", async (event) => {
       body: JSON.stringify({
         prompt,
         model: $("jin2Model")?.value || "",
-        temperature: temperatureValue("jin2Temperature"),
+        temperature: 0.3,
         target_language: languageSelectValue("jin2TargetLanguage"),
       }),
     });
@@ -1727,13 +1661,10 @@ if ($("jesusForm")) $("jesusForm").addEventListener("submit", async (event) => {
   const prompt = $("jesusPrompt").value.trim();
   const files = $("jesusChatFiles") ? Array.from($("jesusChatFiles").files) : [];
   if (!prompt && !files.length) return;
-  const enabledTools = selectedChatTools("data-jesus-chat-tool");
   const attachments = await Promise.all(files.map(fileToAttachment));
   addChatMessage("jesusMessages", "Jesus", "user", prompt || `${files.length} attachment${files.length === 1 ? "" : "s"} sent.`);
-  maybeOpenAgentBrowser(prompt, enabledTools, { listId: "jesusMessages", assistantLabel: "Jesus" });
   $("jesusPrompt").value = "";
   if ($("jesusChatFiles")) $("jesusChatFiles").value = "";
-  if ($("jesusAudioState")) $("jesusAudioState").textContent = "Mic idle";
   addChatMessage("jesusMessages", "Jesus", "assistant", "Calling model...");
   try {
     const result = await api("/api/jesus/chat", {
@@ -1742,13 +1673,13 @@ if ($("jesusForm")) $("jesusForm").addEventListener("submit", async (event) => {
         prompt,
         attachments,
         search_mode: $("jesusSearchMode")?.value || "none",
-        tts: Boolean($("jesusTtsToggle")?.checked),
-        auto_tools_enabled: Boolean($("jesusAutoToolsToggle")?.checked),
+        tts: false,
+        auto_tools_enabled: false,
         document_access_enabled: Boolean($("jesusDocumentAccessToggle")?.checked),
-        enabled_tools: enabledTools,
+        enabled_tools: [],
         identity_filter_ref: $("jesusIdentityFilterRef")?.value || "full",
         model: $("jesusModel")?.value || "",
-        temperature: temperatureValue("jesusTemperature"),
+        temperature: 0.3,
         target_language: languageSelectValue("jesusTargetLanguage"),
         session_id: currentJesusSessionId,
       }),
@@ -1943,7 +1874,11 @@ if ($("deleteModelsChat")) $("deleteModelsChat").addEventListener("click", () =>
 if ($("newIsraelChat")) $("newIsraelChat").addEventListener("click", () => newLabChat("israel"));
 if ($("deleteIsraelChat")) $("deleteIsraelChat").addEventListener("click", () => deleteCurrentLabChat("israel"));
 if ($("newBiblicalJesusChat")) $("newBiblicalJesusChat").addEventListener("click", () => newLabChat("biblicalJesus"));
+if ($("newYeshuaChat")) $("newYeshuaChat").addEventListener("click", () => newLabChat("yeshua"));
+if ($("newChristChat")) $("newChristChat").addEventListener("click", () => newLabChat("christ"));
 if ($("deleteBiblicalJesusChat")) $("deleteBiblicalJesusChat").addEventListener("click", () => deleteCurrentLabChat("biblicalJesus"));
+if ($("deleteYeshuaChat")) $("deleteYeshuaChat").addEventListener("click", () => deleteCurrentLabChat("yeshua"));
+if ($("deleteChristChat")) $("deleteChristChat").addEventListener("click", () => deleteCurrentLabChat("christ"));
 if ($("closeAgentBrowser")) $("closeAgentBrowser").addEventListener("click", () => {
   if ($("agentBrowserPanel")) $("agentBrowserPanel").hidden = true;
 });
@@ -2098,60 +2033,6 @@ function fileToBase64(file) {
   });
 }
 
-function bindAudioRecorder({ recordId, stopId, stateId, fileInputId, prefix }) {
-  const recordButton = $(recordId);
-  const stopButton = $(stopId);
-  const state = $(stateId);
-  const input = $(fileInputId);
-  if (!recordButton || !stopButton || !state || !input) return;
-  let recorder = null;
-  let stream = null;
-  let chunks = [];
-
-  recordButton.addEventListener("click", async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      state.textContent = "Mic unavailable";
-      return;
-    }
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      chunks = [];
-      recorder = new MediaRecorder(stream);
-      recorder.addEventListener("dataavailable", (event) => {
-        if (event.data?.size) chunks.push(event.data);
-      });
-      recorder.addEventListener("stop", () => {
-        const type = recorder?.mimeType || "audio/webm";
-        const extension = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-        const file = new File(chunks, `${prefix}-audio-${Date.now()}.${extension}`, { type });
-        const transfer = new DataTransfer();
-        Array.from(input.files || []).forEach((existing) => transfer.items.add(existing));
-        transfer.items.add(file);
-        input.files = transfer.files;
-        stream?.getTracks().forEach((track) => track.stop());
-        stream = null;
-        recorder = null;
-        chunks = [];
-        recordButton.disabled = false;
-        stopButton.disabled = true;
-        state.textContent = "Audio attached";
-      });
-      recorder.start();
-      recordButton.disabled = true;
-      stopButton.disabled = false;
-      state.textContent = "Recording";
-    } catch (error) {
-      state.textContent = "Mic blocked";
-    }
-  });
-
-  stopButton.addEventListener("click", () => {
-    if (recorder && recorder.state !== "inactive") {
-      recorder.stop();
-    }
-  });
-}
-
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => showTab(tab.dataset.tab));
 });
@@ -2160,29 +2041,6 @@ document.querySelectorAll("[data-collapse-chat]").forEach((button) => {
   button.setAttribute("aria-expanded", "true");
   button.addEventListener("click", () => toggleChatHeader(button.dataset.collapseChat));
 });
-
-bindAudioRecorder({
-  recordId: "jinRecordAudio",
-  stopId: "jinStopAudio",
-  stateId: "jinAudioState",
-  fileInputId: "chatFiles",
-  prefix: "jin",
-});
-
-bindAudioRecorder({
-  recordId: "jesusRecordAudio",
-  stopId: "jesusStopAudio",
-  stateId: "jesusAudioState",
-  fileInputId: "jesusChatFiles",
-  prefix: "jesus",
-});
-
-bindTemperatureControl("jinTemperature", "jinTemperatureValue");
-bindTemperatureControl("jin2Temperature", "jin2TemperatureValue");
-bindTemperatureControl("jesusTemperature", "jesusTemperatureValue");
-bindTemperatureControl("modelsTemperature", "modelsTemperatureValue");
-bindTemperatureControl("israelTemperature", "israelTemperatureValue");
-bindTemperatureControl("biblicalJesusTemperature", "biblicalJesusTemperatureValue");
 
 function bindToolCards() {
 document.querySelectorAll(".tool-card").forEach((card) => {

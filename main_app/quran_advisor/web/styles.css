@@ -1,9 +1,10 @@
 :root {
+  color-scheme: dark;
   --bg: #050810;
   --surface: #080f1e;
   --panel: #0d1428;
   --border: #123a6a;
-  --muted: #6a728a;
+  --muted: #929cb3;
   --text: #d4c6aa;
   --gold: #c9922a;
   --gold-2: #f0c060;
@@ -13,6 +14,9 @@
   --purple: #aa44ff;
   --red: #ff6644;
   --orange: #ff8833;
+  --divider: rgba(201, 164, 90, 0.22);
+  --heading-font: Cinzel, Georgia, "Times New Roman", serif;
+  --label-font: "SFMono-Regular", Consolas, monospace;
 }
 
 * {
@@ -83,6 +87,27 @@ button.ready {
   border-color: var(--green);
 }
 
+:is(button, a, summary):focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+input[type="file"]::file-selector-button {
+  margin-inline-end: 10px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--cyan);
+  font: inherit;
+  cursor: pointer;
+}
+
+input[type="range"],
+input[type="checkbox"],
+progress {
+  accent-color: var(--cyan);
+}
+
 textarea,
 input,
 select {
@@ -141,16 +166,15 @@ select:focus {
   text-transform: uppercase;
 }
 
-.diamond {
-  width: 13px;
-  height: 13px;
-  display: inline-block;
+.brand-logo {
+  display: block;
+  flex: 0 0 auto;
   border: 1px solid var(--gold);
-  background: transparent;
-  transform: rotate(45deg);
+  border-radius: 6px;
 }
 
 .top-tabs {
+  grid-column: 2;
   display: flex;
   gap: 4px;
   padding: 0;
@@ -187,6 +211,10 @@ select:focus {
 
 .tab-panel.active {
   display: block;
+}
+
+.tab-panel > .workbench {
+  margin-top: 14px;
 }
 
 .agent-browser-panel {
@@ -289,6 +317,8 @@ h2 {
 }
 
 h3 {
+  color: var(--gold-2);
+  font-family: var(--heading-font);
   font-size: 15px;
 }
 
@@ -443,6 +473,10 @@ h3 {
   min-width: 0;
 }
 
+.identity-picker[hidden] {
+  display: none;
+}
+
 .identity-picker span,
 .chat-picker span {
   max-width: none;
@@ -479,10 +513,6 @@ h3 {
   align-self: end;
   height: 32px;
   min-height: 32px;
-}
-
-.header-tool-dropdown {
-  align-self: end;
 }
 
 .delete-chat-button {
@@ -739,19 +769,6 @@ h3 {
   opacity: 0.7;
 }
 
-.audio-state {
-  min-height: 34px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  background: rgba(5, 8, 16, 0.96);
-  font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
 .switch-line {
   display: inline-flex;
   align-items: center;
@@ -772,149 +789,18 @@ h3 {
   accent-color: var(--cyan);
 }
 
-.tool-dropdown {
-  position: relative;
-  align-self: end;
-  min-height: 34px;
-  border: 1px solid var(--border);
-  background: rgba(5, 8, 16, 0.96);
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.tool-dropdown summary {
-  min-width: 100%;
-  min-height: 32px;
-  padding: 8px 28px 8px 10px;
-  color: var(--cyan);
-  cursor: pointer;
-  list-style: none;
-}
-
-.tool-dropdown summary::-webkit-details-marker {
-  display: none;
-}
-
-.tool-dropdown summary::after {
-  content: "+";
-  position: absolute;
-  right: 10px;
-  color: var(--gold);
-}
-
-.tool-dropdown[open] summary::after {
-  content: "-";
-}
-
-.tool-menu {
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + 1px);
-  left: -1px;
-  width: min(320px, calc(100vw - 32px));
-  max-height: 310px;
-  overflow: auto;
-  padding: 8px;
-  border: 1px solid var(--gold);
-  background: var(--surface);
-}
-
-.tool-menu label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 31px;
-  padding: 5px 7px;
-  color: var(--text);
-  border-bottom: 1px solid rgba(18, 58, 106, 0.45);
-}
-
-.tool-menu label:last-child {
-  border-bottom: 0;
-}
-
-.tool-menu input {
-  width: 15px;
-  height: 15px;
-  accent-color: var(--gold);
-}
-
-.temperature-control {
-  position: relative;
-  align-self: end;
-  min-height: 34px;
-}
-
-.temperature-control summary {
-  width: 38px;
-  min-height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--border);
-  color: var(--cyan);
-  background: rgba(5, 8, 16, 0.96);
-  cursor: pointer;
-  list-style: none;
-}
-
-.temperature-control summary::-webkit-details-marker {
-  display: none;
-}
-
-.temperature-control svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.temperature-control[open] summary {
-  border-color: var(--gold);
-  color: var(--gold-2);
-}
-
-.temperature-popover {
-  position: absolute;
-  z-index: 11;
-  left: 0;
-  top: calc(100% + 8px);
-  width: 250px;
-  padding: 11px;
-  border: 1px solid var(--gold);
-  background: var(--surface);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
-}
-
-.temperature-popover label {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 9px;
-  color: var(--cyan);
-  font-family: "SFMono-Regular", Consolas, monospace;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.temperature-popover output {
-  color: var(--gold-2);
-}
-
-.temperature-popover input[type="range"] {
-  width: 100%;
-  padding: 0;
-  accent-color: var(--gold);
-}
-
 .workbench {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.7fr);
   gap: 14px;
+}
+
+.workbench > *,
+.gateway-grid > *,
+.social-profile-grid > *,
+.answer-grid > *,
+.stack-form label {
+  min-width: 0;
 }
 
 .pane-head {
@@ -922,8 +808,9 @@ h3 {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  flex-wrap: wrap;
   padding-bottom: 12px;
-  border-bottom: 1px solid rgba(201, 164, 90, 0.12);
+  border-bottom: 1px solid var(--divider);
 }
 
 .chain-actions,
@@ -945,6 +832,17 @@ h3 {
   margin-top: 14px;
 }
 
+.pane > .stack-form + .stack-form {
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+
+.stack-form button[type="submit"]:not(.ready) {
+  justify-self: start;
+  border-color: var(--gold);
+  color: var(--gold-2);
+}
+
 .stack-form label {
   display: grid;
   gap: 6px;
@@ -952,7 +850,7 @@ h3 {
 
 .stack-form label span {
   color: var(--cyan);
-  font-family: "SFMono-Regular", Consolas, monospace;
+  font-family: var(--label-font);
   font-size: 11px;
   letter-spacing: 0;
   text-transform: uppercase;
@@ -987,6 +885,7 @@ h3 {
   overflow: auto;
   margin-top: 14px;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .memory-report {
@@ -1150,8 +1049,8 @@ h3 {
   gap: 12px;
   margin-top: 16px;
   padding: 14px;
-  border: 1px solid rgba(201, 164, 90, 0.16);
-  background: rgba(6, 12, 18, 0.38);
+  border: 1px solid var(--border);
+  background: var(--panel);
 }
 
 .social-profile-grid {
@@ -1215,6 +1114,47 @@ pre {
   font-size: 12px;
   line-height: 1.45;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.desktop-startup {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding: clamp(16px, 4vw, 36px);
+}
+
+.startup-art,
+.startup-art img {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.startup-art img {
+  object-fit: cover;
+  object-position: center;
+}
+
+.startup-pane {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 12px 20px;
+  border: 1px solid var(--divider);
+  background: rgba(5, 8, 16, 0.94);
+  text-align: center;
+}
+
+.startup-pane p {
+  margin-bottom: 0;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.startup-pane progress {
+  width: 100%;
+  margin-top: 16px;
 }
 
 .empty {
@@ -1234,6 +1174,10 @@ pre {
   .top-tabs,
   .status-strip {
     justify-self: start;
+  }
+
+  .top-tabs {
+    grid-column: 1;
   }
 
   .chat-window {
@@ -1257,6 +1201,15 @@ pre {
 @media (max-width: 720px) {
   .app-shell {
     padding: 10px;
+  }
+
+  .agent-browser-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .agent-browser-head a {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 
   .top-tabs {
@@ -1324,9 +1277,7 @@ pre {
   .chat-header-controls select,
   .chat-header-controls input[type="file"],
   .chat-header-controls .switch-line,
-  .chat-header-controls .tool-dropdown,
   .chat-header-controls .secondary-action,
-  .chat-header-controls .audio-state,
   .chat-options,
   .chat-options select,
   .chat-options input[type="file"],

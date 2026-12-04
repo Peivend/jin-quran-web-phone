@@ -9,14 +9,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from importlib.util import find_spec
 from pathlib import Path
 
-from tools import code_writer, document_workspace, image_lab, local_files, social_publisher, web_search
+from tools import code_writer, document_workspace, image_lab, local_files, web_search
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_ROOT = ROOT.parent
 OUTPUT_DIR = ROOT / "output" / "capability_tools"
+SOCIAL_PUBLISHER_AVAILABLE = find_spec("tools.social_publisher") is not None
 
 
 GATEWAY_TOOLS = [
@@ -126,7 +128,7 @@ GATEWAY_TOOLS = [
         "name": "Social publisher",
         "docs": "Connects Hermes to its own Bluesky profile, autonomous posting, and comment replies. When autonomy is on, the daemon can post and reply without draft approval.",
         "setup": "Bluesky handle and app password in HERMES_SOCIAL_<PROFILE>_HANDLE and HERMES_SOCIAL_<PROFILE>_APP_PASSWORD",
-        "status": "autonomous Bluesky daemon",
+        "status": "autonomous Bluesky daemon" if SOCIAL_PUBLISHER_AVAILABLE else "module unavailable",
         "example": "profile hermes bluesky Hermes https://bsky.social\nautonomy hermes on 1800\npost hermes\nToday I am thinking about...",
     },
 ]
@@ -228,6 +230,10 @@ def gateway_placeholder(tool_id: str, payload: str) -> dict[str, object]:
     if tool_id == "research_dataset_trainer":
         return research_dataset_trainer(payload)
     if tool_id == "social_publisher":
+        if not SOCIAL_PUBLISHER_AVAILABLE:
+            return {"ok": False, "tool_id": tool_id, "output": "Social publisher is unavailable in this copy of Jin."}
+        from tools import social_publisher
+
         return social_publisher.handle_command(payload)
     return {
         "ok": False,
@@ -295,6 +301,8 @@ def _safe_chat_tool_state(tool_id: str, user_prompt: str) -> str:
     if tool_id == "research_dataset_trainer":
         return "Enabled. Research dataset trainer can assemble reviewable datasets only through explicit tool invocation."
     if tool_id == "social_publisher":
+        if not SOCIAL_PUBLISHER_AVAILABLE:
+            return "Social publisher is unavailable in this copy of Jin."
         return (
             "Enabled. Hermes can post and reply from its configured Bluesky account when autonomy is on "
             "and the server has Bluesky handle/app-password credentials."

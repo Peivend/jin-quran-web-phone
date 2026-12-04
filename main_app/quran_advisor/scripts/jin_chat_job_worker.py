@@ -26,7 +26,8 @@ def main() -> int:
     job_dir = JOBS_DIR / job_id
     try:
         body = json.loads((job_dir / "input.json").read_text(encoding="utf-8"))
-        write_status(job_dir, {"status": "running", "job_id": job_id, "pid": os.getpid(), "pgid": os.getpgrp()})
+        pid = os.getpid()
+        write_status(job_dir, {"status": "running", "job_id": job_id, "pid": pid, "pgid": os.getpgrp() if os.name != "nt" else pid})
         from web_server import run_jin_chat
 
         result = run_jin_chat(body)

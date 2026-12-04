@@ -1,0 +1,127 @@
+.kitab-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.kitab-navigation {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.kitab-navigation [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold-2);
+}
+
+.kitab-navigation + .kitab-reader + .chat-window,
+.kitab-reader {
+  height: calc(100dvh - 128px);
+}
+
+.kitab-reader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 14px;
+}
+
+.kitab-reader h1 {
+  margin: 0;
+  color: var(--gold-2);
+}
+
+.kitab-reader[hidden],
+.chat-window[hidden],
+.kitab-reader [hidden] {
+  display: none;
+}
+
+.reader-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.reader-actions button {
+  flex-shrink: 0;
+}
+
+#readerText {
+  overflow: auto;
+  padding: 8px 4px;
+  min-height: 0;
+  font: 1.35rem / 1.8 Georgia, serif;
+}
+
+#readerText[dir="rtl"] {
+  font-size: 1.75rem;
+  font-family: "Geeza Pro", serif;
+}
+
+#readerText p {
+  margin: 0;
+  padding: 0.6em 0;
+  border-bottom: 1px solid var(--border);
+}
+
+#readerText small {
+  color: var(--gold-2);
+  margin-inline-end: 0.65em;
+}
+
+.message-body img {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  margin-top: 8px;
+  object-fit: contain;
+}
+
+.kitab-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: clamp(14px, 4vw, 24px);
+}
+
+.kitab-panel h1 {
+  margin: 0 0 16px;
+  color: var(--gold-2);
+}
+
+.kitab-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kitab-links button {
+  min-height: 76px;
+  white-space: normal;
+}
+
+.kitab-navigation {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.kitab-navigation ~ .chat-window {
+  height: calc(100dvh - 128px);
+}
+
+#kitabBuildDetails {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 13px;
+}
+
+#recitationVerse {
+  font: 1.75rem / 1.8 "Geeza Pro", serif;
+}
+
+#recitationAudio {
+  width: 100%;
+}

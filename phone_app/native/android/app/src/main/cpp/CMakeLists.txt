@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.22)
+project(jin_phone LANGUAGES C CXX)
+
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_COMMON OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(LLAMA_OPENSSL OFF CACHE BOOL "" FORCE)
+set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# Keep inference kernels optimized in the sideloadable debug-signed APK.
+add_compile_options("$<$<CONFIG:Debug>:-O2>")
+add_subdirectory("${JIN_LLAMA_SOURCE}" llama)
+
+set(ENGINE "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../engine")
+add_library(jin_phone SHARED jin_jni.cpp "${ENGINE}/jin_engine.cpp")
+target_include_directories(jin_phone PRIVATE "${ENGINE}")
+target_link_libraries(jin_phone PRIVATE llama)
+target_compile_features(jin_phone PRIVATE cxx_std_17)

@@ -4,8 +4,8 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,12 +25,15 @@ def synthesize(text: str, chosen_voice: str) -> dict[str, object]:
             "system_voice": voice,
             "error": f"Agent-selected voice is not installed: {voice}",
         }
-    stem = f"agent-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}"
-    aiff_path = OUTPUT_DIR / f"{stem}.aiff"
-    clean_text = text.strip()[:12000] or "No response text."
-    command = ["say", "-v", voice, "-r", str(profile["rate"]), "-o", str(aiff_path), clean_text]
+    stem = f"agent-{uuid4().hex}"
+    wav_path = OUTPUT_DIR / f"{stem}.wav"
+    clean_text = text.strip() or "No response text."
+    command = [
+        "say", "-v", voice, "-r", str(profile["rate"]), "--file-format=WAVE",
+        "--data-format=LEI16@44100", "-o", str(wav_path), "-f", "-",
+    ]
     try:
-        completed = subprocess.run(command, check=False, capture_output=True, text=True, timeout=180)
+        completed = subprocess.run(command, input=clean_text, check=False, capture_output=True, text=True, timeout=180)
     except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
         return {"ok": False, "chosen_voice": chosen_voice, "system_voice": voice, "error": str(exc)}
     if completed.returncode != 0:
@@ -40,7 +43,9 @@ def synthesize(text: str, chosen_voice: str) -> dict[str, object]:
             "system_voice": voice,
             "error": (completed.stderr or completed.stdout).strip(),
         }
-    path = render_profiled_audio(aiff_path, profile)
+    path = render_profiled_audio(wav_path, profile)
+    if path != wav_path:
+        wav_path.unlink(missing_ok=True)
     return {
         "ok": True,
         "chosen_voice": chosen_voice,
@@ -78,15 +83,20 @@ def parse_voice_profile(chosen_voice: str) -> dict[str, object]:
 
 
 def available_system_voices() -> set[str]:
+    return {voice["id"] for voice in system_voice_catalog()}
+
+
+def system_voice_catalog() -> list[dict[str, str]]:
     try:
         completed = subprocess.run(["say", "-v", "?"], check=False, capture_output=True, text=True, timeout=20)
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return set()
-    voices = set()
+        return []
+    voices = []
     for line in completed.stdout.splitlines():
-        name = line[:20].strip()
-        if name:
-            voices.add(name)
+        match = re.match(r"^(.+?)\s+([a-zA-Z]{2,3}[_-][a-zA-Z0-9_-]+)\s+#", line)
+        if match:
+            name, language = match.groups()
+            voices.append({"id": name, "name": name, "lang": language.replace("_", "-")})
     return voices
 
 
@@ -106,19 +116,19 @@ def clamp_float(value: object, minimum: float, maximum: float) -> float:
     return max(minimum, min(maximum, number))
 
 
-def render_profiled_audio(aiff_path: Path, profile: dict[str, object]) -> Path:
+def render_profiled_audio(wav_path: Path, profile: dict[str, object]) -> Path:
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg:
-        m4a_path = aiff_path.with_suffix(".m4a")
+        m4a_path = wav_path.with_suffix(".m4a")
         filters = voice_filters(profile)
-        command = [ffmpeg, "-y", "-i", str(aiff_path)]
+        command = [ffmpeg, "-y", "-i", str(wav_path)]
         if filters:
             command.extend(["-af", filters])
         command.extend(["-c:a", "aac", "-b:a", "128k", str(m4a_path)])
         completed = subprocess.run(command, check=False, capture_output=True, text=True, timeout=90)
         if completed.returncode == 0 and m4a_path.exists():
             return m4a_path
-    return convert_to_m4a(aiff_path)
+    return wav_path
 
 
 def voice_filters(profile: dict[str, object]) -> str:
@@ -142,19 +152,3 @@ def voice_filters(profile: dict[str, object]) -> str:
         filters.append("aecho=0.55:0.30:48|92:0.12|0.08")
     return ",".join(filters)
 
-
-def convert_to_m4a(aiff_path: Path) -> Path:
-    afconvert = shutil.which("afconvert")
-    if not afconvert:
-        return aiff_path
-    m4a_path = aiff_path.with_suffix(".m4a")
-    completed = subprocess.run(
-        [afconvert, "-f", "m4af", "-d", "aac", str(aiff_path), str(m4a_path)],
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if completed.returncode == 0 and m4a_path.exists():
-        return m4a_path
-    return aiff_path

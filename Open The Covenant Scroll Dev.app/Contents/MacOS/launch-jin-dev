@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+project_dir="$(CDPATH= cd -- "$(dirname "$0")/../../.." && pwd -P)"
+desktop_dir="$project_dir/desktop"
+electron_app="$desktop_dir/node_modules/electron/dist/Electron.app"
+
+if [ ! -x "$electron_app/Contents/MacOS/Electron" ]; then
+  /usr/bin/logger -t jin-quran-dev "Electron is missing. See Test changes in the desktop app in $project_dir/README.md."
+  exit 1
+fi
+
+exec /usr/bin/open -n -a "$electron_app" --args "$desktop_dir" "$@"

@@ -15,3 +15,26 @@ models/base/
 *.bin
 model-*.safetensors
 model.safetensors
+
+desktop/node_modules/
+desktop/stage/
+desktop/dist/
+phone_app/model/*.part
+
+# Generated native phone builds and vendored llama.cpp runtime.
+phone_app/native/vendor/
+phone_app/native/android/.gradle/
+phone_app/native/android/local.properties
+phone_app/native/android/app/.cxx/
+phone_app/native/android/app/build/
+phone_app/native/ios/Assets/
+phone_app/native/ios/*.xcodeproj/
+phone_app/native/ios/build/
+
+# Private phone recovery exports and generated Al-Kitab assets.
+al-kitab-recovery.*/
+phone_app/memory/chat_sessions.json
+main_app/quran_advisor/memory/
+phone_app/alkitab/Assets/
+phone_app/alkitab/*.xcodeproj/
+phone_app/alkitab/build/

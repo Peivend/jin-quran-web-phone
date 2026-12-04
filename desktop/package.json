@@ -1,0 +1,21 @@
+{
+  "name": "jin-quran-desktop",
+  "version": "0.2.0",
+  "description": "Jin Qur'an desktop app",
+  "author": "Peivend",
+  "homepage": "https://github.com/Peivend/jin-quran-web-phone",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "stage": "node stage.cjs",
+    "dist": "electron-builder --config builder.cjs --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

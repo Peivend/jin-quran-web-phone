@@ -1,0 +1,40 @@
+name: AlKitabRebuilt
+options:
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  base:
+    SWIFT_VERSION: 5.0
+targets:
+  AlKitabRebuilt:
+    type: application
+    platform: iOS
+    sources:
+      - ../native/ios/JinPhone.swift
+      - path: ../native/engine
+        excludes:
+          - jin_engine.h
+      - path: Assets
+        type: folder
+    dependencies:
+      - framework: ../native/vendor/llama.xcframework
+        embed: true
+      - sdk: Accelerate.framework
+      - sdk: Metal.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.jinquran.alkitab.rebuilt
+        PRODUCT_NAME: AlKitabRebuilt
+        TARGETED_DEVICE_FAMILY: 1
+        MARKETING_VERSION: 1.0.0
+        CURRENT_PROJECT_VERSION: 1
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Al-Kitab Rebuilt
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        CODE_SIGN_STYLE: Automatic
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        SWIFT_OBJC_BRIDGING_HEADER: "$(SRCROOT)/../native/engine/jin_engine.h"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    scheme:
+      gatherCoverageData: false

@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application' version '8.8.2'
+}
+
+def shared = rootProject.projectDir.parentFile
+def stagedAssets = layout.buildDirectory.dir('generated/jin-assets')
+def llamaSource = providers.environmentVariable('JIN_LLAMA_SOURCE')
+    .orElse(new File(shared, 'vendor/llama.cpp').absolutePath)
+
+android {
+    namespace 'org.jinquran.phone'
+    compileSdk 35
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'org.jinquran.phone'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild {
+            cmake { arguments "-DJIN_LLAMA_SOURCE=${llamaSource.get()}" }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+    sourceSets.main.assets.srcDir(stagedAssets)
+}
+
+tasks.register('stageJinAssets', Exec) {
+    inputs.files(fileTree(new File(shared.parentFile, 'web')), new File(shared.parentFile, 'phone_model_manifest.json'))
+    inputs.files(new File(shared, 'transport.js'), new File(shared, 'stage_assets.py'), new File(shared, 'LLAMA-LICENSE.txt'))
+    inputs.files(fileTree(new File(shared.parentFile.parentFile, 'main_app/quran_advisor/agent')) {
+        include 'jin_function.py', 'source_agents.py'
+    })
+    outputs.dir(stagedAssets)
+    commandLine 'python3', new File(shared, 'stage_assets.py'), stagedAssets.get().asFile
+}
+tasks.named('preBuild').configure { dependsOn 'stageJinAssets' }

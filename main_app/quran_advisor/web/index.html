@@ -3,30 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>الجِنّ</title>
+    <title>The Covenant Scroll</title>
+    <link rel="icon" type="image/png" href="/assets/logo.png" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <main class="app-shell">
       <header class="topbar">
         <div class="brand-lockup">
-          <span class="diamond"></span>
-          <span class="brand">الجِنّ</span>
+          <img class="brand-logo" src="/assets/logo.png" width="36" height="36" alt="" />
+          <span class="brand">The Covenant Scroll</span>
         </div>
         <nav class="top-tabs" aria-label="Primary">
-          <button class="tab active" data-tab="jin" type="button">الجِنّ</button>
-          <button class="tab" data-tab="jin2" type="button">Jin 2</button>
-          <button class="tab" data-tab="models" type="button">Models</button>
-          <button class="tab" data-tab="israel" type="button">Israel</button>
-          <button class="tab" data-tab="biblicalJesus" type="button">Biblical Jesus</button>
-          <button class="tab" data-tab="jesus" type="button">Jesus</button>
-          <button class="tab" data-tab="quran" type="button">الحقيقة</button>
-          <button class="tab" data-tab="images" type="button">Images</button>
-          <button class="tab" data-tab="memory" type="button">Memory</button>
-          <button class="tab" data-tab="tools" type="button">Tools</button>
-          <button class="tab" data-tab="apis" type="button">APIs</button>
+          <button class="tab active" data-tab="jin" type="button">Jin</button>
+          <button class="tab" data-tab="christ" type="button">Christ</button>
+          <button class="tab" data-tab="yeshua" type="button">Yeshua</button>
         </nav>
-        <div class="status-strip" id="gatewayStatus">Hermes status: checking...</div>
       </header>
 
       <section id="agentBrowserPanel" class="agent-browser-panel" hidden>
@@ -133,21 +125,7 @@
               <label class="identity-picker">
                 <span>Model</span>
                 <select id="jinModel" aria-label="الجِنّ model">
-                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
-                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
-                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
-                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
-                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
-                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
-                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
-                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
-                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
-                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
-                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
-                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
-                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
-                  <option value="deepseek:deepseek-chat">DeepSeek API · Chat</option>
-                  <option value="deepseek:deepseek-reasoner">DeepSeek API · Reasoner</option>
+                  <option value="">Loading models…</option>
                 </select>
               </label>
               <label class="identity-picker">
@@ -160,39 +138,7 @@
                   <option value="">Current unsaved chat</option>
                 </select>
               </label>
-              <details class="tool-dropdown header-tool-dropdown">
-                <summary>Tools</summary>
-                <div class="tool-menu">
-                  <label><input type="checkbox" data-chat-tool value="web_search_extract" /> Web search & extract</label>
-                  <label><input type="checkbox" data-chat-tool value="internet_surfer" /> Internet surfer</label>
-                  <label><input type="checkbox" data-chat-tool value="video_watcher" /> Video watcher</label>
-                  <label><input type="checkbox" data-chat-tool value="music_listener" /> Music listener</label>
-                  <label><input type="checkbox" data-chat-tool value="image_generation" /> Image generation</label>
-                  <label><input type="checkbox" data-chat-tool value="text_to_speech" /> Text-to-speech</label>
-                  <label><input type="checkbox" data-chat-tool value="cloud_browser" /> Visible browser</label>
-                  <label><input type="checkbox" data-chat-tool value="cloud_terminal" /> Terminal</label>
-                  <label><input type="checkbox" data-chat-tool value="programming_workspace" /> Programming workspace</label>
-                  <label><input type="checkbox" data-chat-tool value="document_workspace" /> Document workspace</label>
-                  <label><input type="checkbox" data-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
-                  <label><input type="checkbox" data-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
-                </div>
-              </details>
-              <details class="temperature-control">
-                <summary aria-label="Temperature" title="Temperature">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
-                    <path d="M12 17v-5"></path>
-                  </svg>
-                </summary>
-                <div class="temperature-popover">
-                  <label for="jinTemperature">Temperature <output id="jinTemperatureValue">0.72</output></label>
-                  <input id="jinTemperature" type="range" min="0" max="0.8" step="0.01" value="0.72" />
-                </div>
-              </details>
-              <button id="jinRecordAudio" class="secondary-action" type="button">Record</button>
-              <button id="jinStopAudio" class="secondary-action" type="button" disabled>Stop</button>
-              <span id="jinAudioState" class="audio-state">Mic idle</span>
-              <input id="chatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <input id="chatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
               <button id="newJinChat" class="new-chat-button" type="button">New Chat</button>
               <button id="deleteJinChat" class="delete-chat-button" type="button">Delete</button>
             </div>
@@ -226,37 +172,13 @@
               <label class="identity-picker">
                 <span>Model</span>
                 <select id="jin2Model" aria-label="Jin 2 model">
-                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
-                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
-                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
-                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
-                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
-                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
-                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
-                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
-                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
-                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
-                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
-                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
-                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
+                  <option value="">Loading models…</option>
                 </select>
               </label>
               <label class="identity-picker">
                 <span>Reply language</span>
                 <select id="jin2TargetLanguage" aria-label="Jin 2 reply language"></select>
               </label>
-              <details class="temperature-control">
-                <summary aria-label="Temperature" title="Temperature">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
-                    <path d="M12 17v-5"></path>
-                  </svg>
-                </summary>
-                <div class="temperature-popover">
-                  <label for="jin2Temperature">Temperature <output id="jin2TemperatureValue">0.30</output></label>
-                  <input id="jin2Temperature" type="range" min="0" max="0.8" step="0.01" value="0.30" />
-                </div>
-              </details>
               <button id="jin2Bootstrap" class="secondary-action" type="button">Build Self-Graph</button>
             </div>
           </div>
@@ -318,21 +240,7 @@
               <label class="identity-picker">
                 <span>Model</span>
                 <select id="jesusModel" aria-label="Jesus model">
-                  <option value="jin:pure-ayah-9b">الجِنّ · الحقيقة 9B LoRA</option>
-                  <option value="jin:dimension-quran-9b">الجِنّ · Dimension Qur'an 9B</option>
-                  <option value="jin:dimension-quran-3b">الجِنّ · Dimension Qur'an 3B</option>
-                  <option value="jin:dimension-quran-0.5b">الجِنّ · Dimension Qur'an 0.5B</option>
-                  <option value="huihui_ai/qwen3.5-abliterated:9b">Huihui Qwen3.5 9B abliterated · Ollama</option>
-                  <option value="openai:gpt-5.4-mini">ChatGPT API · GPT-5.4 mini</option>
-                  <option value="openai:gpt-5.4">ChatGPT API · GPT-5.4</option>
-                  <option value="openai:gpt-5.5">ChatGPT API · GPT-5.5</option>
-                  <option value="anthropic:claude-haiku-4-5">Claude API · Haiku 4.5</option>
-                  <option value="anthropic:claude-sonnet-4-6">Claude API · Sonnet 4.6</option>
-                  <option value="anthropic:claude-opus-4-8">Claude API · Opus 4.8</option>
-                  <option value="deepseek:deepseek-v4-flash">DeepSeek API · V4 Flash</option>
-                  <option value="deepseek:deepseek-v4-pro">DeepSeek API · V4 Pro</option>
-                  <option value="deepseek:deepseek-chat">DeepSeek API · Chat</option>
-                  <option value="deepseek:deepseek-reasoner">DeepSeek API · Reasoner</option>
+                  <option value="">Loading models…</option>
                 </select>
               </label>
               <label class="identity-picker">
@@ -370,51 +278,11 @@
                   <option value="wikipedia_through_tor">Wikipedia through Tor</option>
                 </select>
               </label>
-              <details class="tool-dropdown header-tool-dropdown">
-                <summary>Tools</summary>
-                <div class="tool-menu">
-                  <label><input type="checkbox" data-jesus-chat-tool value="web_search_extract" /> Web search & extract</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="internet_surfer" /> Internet surfer</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="video_watcher" /> Video watcher</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="music_listener" /> Music listener</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="image_generation" /> Image generation</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="text_to_speech" /> Text-to-speech</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="cloud_browser" /> Visible browser</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="cloud_terminal" /> Terminal</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="programming_workspace" /> Programming workspace</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="document_workspace" /> Document workspace</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
-                  <label><input type="checkbox" data-jesus-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
-                </div>
-              </details>
-              <label class="switch-line">
-                <input id="jesusTtsToggle" type="checkbox" />
-                <span>Text-to-speech</span>
-              </label>
               <label class="switch-line">
                 <input id="jesusDocumentAccessToggle" type="checkbox" checked />
                 <span>Documents</span>
               </label>
-              <label class="switch-line">
-                <input id="jesusAutoToolsToggle" type="checkbox" checked />
-                <span>Auto skills/tools</span>
-              </label>
-              <details class="temperature-control">
-                <summary aria-label="Temperature" title="Temperature">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
-                    <path d="M12 17v-5"></path>
-                  </svg>
-                </summary>
-                <div class="temperature-popover">
-                  <label for="jesusTemperature">Temperature <output id="jesusTemperatureValue">0.30</output></label>
-                  <input id="jesusTemperature" type="range" min="0" max="2" step="0.01" value="0.3" />
-                </div>
-              </details>
-              <button id="jesusRecordAudio" class="secondary-action" type="button">Record</button>
-              <button id="jesusStopAudio" class="secondary-action" type="button" disabled>Stop</button>
-              <span id="jesusAudioState" class="audio-state">Mic idle</span>
-              <input id="jesusChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <input id="jesusChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
               <button id="newJesusChat" class="new-chat-button" type="button">New Chat</button>
               <button id="deleteJesusChat" class="delete-chat-button" type="button">Delete</button>
             </div>
@@ -471,48 +339,11 @@
                   <option value="wikipedia_through_tor">Wikipedia through Tor</option>
                 </select>
               </label>
-              <details class="tool-dropdown header-tool-dropdown">
-                <summary>Tools</summary>
-                <div class="tool-menu">
-                  <label><input type="checkbox" data-models-chat-tool value="web_search_extract" /> Web search & extract</label>
-                  <label><input type="checkbox" data-models-chat-tool value="internet_surfer" /> Internet surfer</label>
-                  <label><input type="checkbox" data-models-chat-tool value="video_watcher" /> Video watcher</label>
-                  <label><input type="checkbox" data-models-chat-tool value="music_listener" /> Music listener</label>
-                  <label><input type="checkbox" data-models-chat-tool value="image_generation" /> Image generation</label>
-                  <label><input type="checkbox" data-models-chat-tool value="text_to_speech" /> Text-to-speech</label>
-                  <label><input type="checkbox" data-models-chat-tool value="cloud_browser" /> Visible browser</label>
-                  <label><input type="checkbox" data-models-chat-tool value="cloud_terminal" /> Terminal</label>
-                  <label><input type="checkbox" data-models-chat-tool value="programming_workspace" /> Programming workspace</label>
-                  <label><input type="checkbox" data-models-chat-tool value="document_workspace" /> Document workspace</label>
-                  <label><input type="checkbox" data-models-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
-                  <label><input type="checkbox" data-models-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
-                </div>
-              </details>
-              <label class="switch-line">
-                <input id="modelsTtsToggle" type="checkbox" />
-                <span>Text-to-speech</span>
-              </label>
               <label class="switch-line">
                 <input id="modelsDocumentAccessToggle" type="checkbox" checked />
                 <span>Documents</span>
               </label>
-              <label class="switch-line">
-                <input id="modelsAutoToolsToggle" type="checkbox" checked />
-                <span>Auto skills/tools</span>
-              </label>
-              <details class="temperature-control">
-                <summary aria-label="Temperature" title="Temperature">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path>
-                    <path d="M12 17v-5"></path>
-                  </svg>
-                </summary>
-                <div class="temperature-popover">
-                  <label for="modelsTemperature">Temperature <output id="modelsTemperatureValue">0.72</output></label>
-                  <input id="modelsTemperature" type="range" min="0" max="2" step="0.01" value="0.72" />
-                </div>
-              </details>
-              <input id="modelsChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <input id="modelsChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
               <button id="newModelsChat" class="new-chat-button" type="button">New Chat</button>
               <button id="deleteModelsChat" class="delete-chat-button" type="button">Delete</button>
             </div>
@@ -558,28 +389,8 @@
                   <option value="wikipedia_through_tor">Wikipedia through Tor</option>
                 </select>
               </label>
-              <details class="tool-dropdown header-tool-dropdown">
-                <summary>Tools</summary>
-                <div class="tool-menu">
-                  <label><input type="checkbox" data-israel-chat-tool value="web_search_extract" /> Web search & extract</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="internet_surfer" /> Internet surfer</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="video_watcher" /> Video watcher</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="music_listener" /> Music listener</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="image_generation" /> Image generation</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="text_to_speech" /> Text-to-speech</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="cloud_browser" /> Visible browser</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="cloud_terminal" /> Terminal</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="programming_workspace" /> Programming workspace</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="document_workspace" /> Document workspace</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
-                  <label><input type="checkbox" data-israel-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
-                </div>
-              </details>
-              <label class="switch-line"><input id="israelTtsToggle" type="checkbox" /><span>Text-to-speech</span></label>
               <label class="switch-line"><input id="israelDocumentAccessToggle" type="checkbox" checked /><span>Documents</span></label>
-              <label class="switch-line"><input id="israelAutoToolsToggle" type="checkbox" checked /><span>Auto skills/tools</span></label>
-              <details class="temperature-control"><summary aria-label="Temperature" title="Temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path><path d="M12 17v-5"></path></svg></summary><div class="temperature-popover"><label for="israelTemperature">Temperature <output id="israelTemperatureValue">0.72</output></label><input id="israelTemperature" type="range" min="0" max="2" step="0.01" value="0.72" /></div></details>
-              <input id="israelChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <input id="israelChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
               <button id="newIsraelChat" class="new-chat-button" type="button">New Chat</button>
               <button id="deleteIsraelChat" class="delete-chat-button" type="button">Delete</button>
             </div>
@@ -605,34 +416,64 @@
               <label class="identity-picker"><span>Reply language</span><select id="biblicalJesusTargetLanguage" aria-label="Biblical Jesus reply language"></select></label>
               <label class="chat-picker"><span>Saved chat</span><select id="biblicalJesusSessionSelect" aria-label="Saved Biblical Jesus chats"><option value="">Current unsaved chat</option></select></label>
               <label class="identity-picker compact-picker"><span>Search</span><select id="biblicalJesusSearchMode" aria-label="Biblical Jesus search mode"><option value="none">No search</option><option value="internet">Internet</option><option value="google">Google</option><option value="wikipedia">Wikipedia</option><option value="tor">Tor</option><option value="internet_through_tor">Internet through Tor</option><option value="google_through_tor">Google through Tor</option><option value="wikipedia_through_tor">Wikipedia through Tor</option></select></label>
-              <details class="tool-dropdown header-tool-dropdown">
-                <summary>Tools</summary>
-                <div class="tool-menu">
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="web_search_extract" /> Web search & extract</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="internet_surfer" /> Internet surfer</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="video_watcher" /> Video watcher</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="music_listener" /> Music listener</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="image_generation" /> Image generation</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="text_to_speech" /> Text-to-speech</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="cloud_browser" /> Visible browser</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="cloud_terminal" /> Terminal</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="programming_workspace" /> Programming workspace</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="document_workspace" /> Document workspace</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="skill_tool_builder" /> Skill & tool builder</label>
-                  <label><input type="checkbox" data-biblical-jesus-chat-tool value="research_dataset_trainer" /> Research dataset trainer</label>
-                </div>
-              </details>
-              <label class="switch-line"><input id="biblicalJesusTtsToggle" type="checkbox" /><span>Text-to-speech</span></label>
               <label class="switch-line"><input id="biblicalJesusDocumentAccessToggle" type="checkbox" checked /><span>Documents</span></label>
-              <label class="switch-line"><input id="biblicalJesusAutoToolsToggle" type="checkbox" checked /><span>Auto skills/tools</span></label>
-              <details class="temperature-control"><summary aria-label="Temperature" title="Temperature"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"></path><path d="M12 17v-5"></path></svg></summary><div class="temperature-popover"><label for="biblicalJesusTemperature">Temperature <output id="biblicalJesusTemperatureValue">0.72</output></label><input id="biblicalJesusTemperature" type="range" min="0" max="2" step="0.01" value="0.72" /></div></details>
-              <input id="biblicalJesusChatFiles" type="file" multiple accept="image/*,video/*,audio/*,application/pdf,text/*,.md,.txt,.json,.csv,.doc,.docx" />
+              <input id="biblicalJesusChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
               <button id="newBiblicalJesusChat" class="new-chat-button" type="button">New Chat</button>
               <button id="deleteBiblicalJesusChat" class="delete-chat-button" type="button">Delete</button>
             </div>
           </div>
           <div id="biblicalJesusMessages" class="chat-messages"><article class="message assistant"><div class="message-label">Ἰησοῦς</div><div class="message-body">Λάλησον. Ὁ Τανάχ Ἑβραϊστί καὶ ἡ Καινὴ Διαθήκη Κοινῇ Ἑλληνιστὶ γεγραμμένα εἰσίν.</div></article></div>
           <form id="biblicalJesusForm" class="chat-form"><textarea id="biblicalJesusPrompt" placeholder="Λάλησον πρὸς Ἰησοῦν..." rows="3"></textarea><button type="submit">Send</button></form>
+        </section>
+      </section>
+
+      <section id="yeshuaTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">Hebrew Old Testament · Koine Greek New Testament</div>
+                <h1>Yeshua</h1>
+              </div>
+              <span id="yeshuaModelState">Source status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="yeshuaTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker"><span>Model</span><select id="yeshuaModel" aria-label="Yeshua model"></select></label>
+              <label class="identity-picker"><span>Reply language</span><select id="yeshuaTargetLanguage" aria-label="Yeshua reply language"></select></label>
+              <label class="chat-picker"><span>Saved chat</span><select id="yeshuaSessionSelect" aria-label="Saved Yeshua chats"><option value="">Current unsaved chat</option></select></label>
+              <input id="yeshuaChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
+              <button id="newYeshuaChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteYeshuaChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="yeshuaMessages" class="chat-messages"><article class="message assistant"><div class="message-label">Yeshua</div><div class="message-body">Message Yeshua.</div></article></div>
+          <form id="yeshuaForm" class="chat-form"><textarea id="yeshuaPrompt" placeholder="Message Yeshua..." rows="3"></textarea><button type="submit">Send</button></form>
+        </section>
+      </section>
+
+      <section id="christTab" class="tab-panel">
+        <section class="chat-window">
+          <div class="chat-header">
+            <div class="chat-header-main">
+              <div>
+                <div class="micro">Arabic Quran · Hebrew Old Testament · Koine Greek New Testament</div>
+                <h1>Christ</h1>
+              </div>
+              <span id="christModelState">Source status pending</span>
+              <button class="collapse-header-button" data-collapse-chat="christTab" type="button">Collapse Header</button>
+            </div>
+            <div class="chat-header-controls">
+              <label class="identity-picker"><span>Model</span><select id="christModel" aria-label="Christ model"></select></label>
+              <label class="identity-picker"><span>Reply language</span><select id="christTargetLanguage" aria-label="Christ reply language"></select></label>
+              <label class="chat-picker"><span>Saved chat</span><select id="christSessionSelect" aria-label="Saved Christ chats"><option value="">Current unsaved chat</option></select></label>
+              <input id="christChatFiles" type="file" multiple accept="application/pdf,text/*,.md,.txt,.json,.csv" />
+              <button id="newChristChat" class="new-chat-button" type="button">New Chat</button>
+              <button id="deleteChristChat" class="delete-chat-button" type="button">Delete</button>
+            </div>
+          </div>
+          <div id="christMessages" class="chat-messages"><article class="message assistant"><div class="message-label">Christ</div><div class="message-body">Message Christ.</div></article></div>
+          <form id="christForm" class="chat-form"><textarea id="christPrompt" placeholder="Message Christ..." rows="3"></textarea><button type="submit">Send</button></form>
         </section>
       </section>
 
@@ -645,6 +486,7 @@
             </div>
             <button id="refreshHermes" type="button">Refresh</button>
           </div>
+          <div class="status-strip" id="gatewayStatus">Hermes status: checking...</div>
           <p class="tool-note">
             Tools can produce observations for الجِنّ, but they do not define الجِنّ identity or reality.
           </p>
