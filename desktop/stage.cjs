@@ -57,7 +57,7 @@ function stageWindowsCrt(runtime) {
   run('tar', ['-xf', path.join(scratch, 'a4'), '-C', scratch,
     ...files.map(name => `${name}.dll_amd64`)]);
   for (const name of files) {
-    fs.renameSync(path.join(scratch, `${name}.dll_amd64`), path.join(runtime, `${name}.dll`));
+    fs.copyFileSync(path.join(scratch, `${name}.dll_amd64`), path.join(runtime, `${name}.dll`));
   }
 }
 
