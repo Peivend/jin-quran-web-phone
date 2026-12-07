@@ -63,7 +63,7 @@ function stageWindowsCrt(runtime) {
 
 try {
   fs.rmSync(stage, { recursive: true, force: true });
-  fs.mkdirSync(stage);
+  fs.mkdirSync(stage, { recursive: true });
   const pythonRelease = '20261124';
   const pythonFile = `cpython-3.12.16+${pythonRelease}-${platform[0]}-install_only.tar.gz`;
   extract(`https://github.com/astral-sh/python-build-standalone/releases/download/${pythonRelease}/${pythonFile}`, stage);
