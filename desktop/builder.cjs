@@ -1,6 +1,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// Electron Builder treats an empty certificate path as the current directory.
+for (const name of ['CSC_LINK', 'WIN_CSC_LINK']) {
+  if (process.env[name] === '') delete process.env[name];
+}
+
 const target = process.env.JIN_DESKTOP_TARGET || `${process.platform}-${process.arch}`;
 const staged = path.join('stage', target);
 const updatesRepo = process.env.JIN_DESKTOP_UPDATES_REPO;
