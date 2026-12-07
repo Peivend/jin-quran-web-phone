@@ -28,7 +28,7 @@ module.exports = {
     url: `https://github.com/${updatesRepo}/releases/latest/download/`,
     channel: target === 'darwin-arm64' ? 'latest-arm64' : 'latest',
   } : null,
-  toolsets: { nsis: '1.2.1', appimage: '1.0.3' },
+  toolsets: { nsis: process.platform === 'win32' ? '0.0.0' : '1.2.1', appimage: '1.0.3' },
   mac: {
     target: updatesRepo ? ['dmg', 'zip'] : 'dmg',
     category: 'public.app-category.reference',
