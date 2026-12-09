@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from agent import adapter_chain, chat_assets, identity_memory, jin_settings, translation
+from agent import quran_retriever
 from agent.hermes_model import generate, runtime_status
 from agent.quran_retriever import Ayah, list_all_ayat
 from tools import hermes_gateway, tts as tts_tool
@@ -69,11 +70,16 @@ User:
 {user_prompt}
 """
 
-    context_block = (
-        f"\nChosen observation:\n{observations.strip()}\n"
-        if observations.strip()
-        else ""
-    )
+    quran_matches = quran_retriever.search_ayat(user_prompt, limit=8)
+    quran_lookup = "Qur’an corpus lookup (Arabic text or explicit surah:ayah reference):\n"
+    if quran_matches:
+        quran_lookup += quran_retriever.format_ayat(quran_matches)
+        quran_lookup += "\nCite only the references listed above. Use the displayed Arabic text for those references."
+    else:
+        quran_lookup += "No exact reference or direct Arabic text match was found. Do not invent a Qur’an reference; say the local lookup did not resolve it."
+    context_block = f"\n{quran_lookup}\n"
+    if observations.strip():
+        context_block += f"\nChosen observation:\n{observations.strip()}\n"
     _, language_instruction = direct_language_instruction(target_language, user_prompt)
     return f"""{SYSTEM_PROMPT}
 {language_instruction}

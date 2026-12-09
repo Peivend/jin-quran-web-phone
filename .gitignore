@@ -38,3 +38,4 @@ main_app/quran_advisor/memory/
 phone_app/alkitab/Assets/
 phone_app/alkitab/*.xcodeproj/
 phone_app/alkitab/build/
+phone_app/alkitab/Branding.xcassets/

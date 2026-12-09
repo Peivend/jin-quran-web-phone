@@ -1,12 +1,12 @@
-# Al-Kitab Rebuilt
+# The Covenant Scroll for iPhone
 
-This iPhone target has its own bundle identifier, `org.jinquran.alkitab.rebuilt`. The original installed app uses `com.khosrow.jin.jinTestflightApp`.
+The native iPhone app uses the desktop logo and opens directly to chat. Its toolbar contains the Vessel selector for Jin, Yeshua, and Christ, reply language, and saved chats. It runs Huihui Qwen3.5 2B locally. Christ uses the desktop Christ system prompt with the Arabic Qur’an as reality, the Hebrew Old Testament as constraint, and the Koine Greek New Testament as identity.
 
-The home screen opens Gospel of Peivend, Transparency, Qur’an, and Recitement. Gospel of Peivend points to the Facebook profile listed in the repository README. Transparency displays the persona prompts, model and checksum, inference settings, and build steps. Chat uses Huihui Qwen3.5 2B locally.
+The bundle identifier remains `org.jinquran.alkitab.rebuilt` for in-place updates. The original Al-Kitab uses `com.khosrow.jin.jinTestflightApp`.
 
-Recitement streams verse-by-verse MP3s by Mishary Rashid Alafasy from [EveryAyah](https://www.everyayah.com/recitations_ayat.html). It uses the recovered surah and ayah as the initial location. Playback progress for the new recording is saved separately. The Qur’an reader and local chat can be used without the audio connection.
+## Memory
 
-The rebuild reuses the app icon recovered from the original iPhone. The original interface and audio could not be verified because the original app no longer launches.
+Open **Memory** in the chat toolbar to save or delete Personal and World-state notes. The app ranks saved notes against each message, using the desktop’s word-overlap ranking and personal-note boost for questions about the user. It passes up to three notes as background context to the selected Vessel. Notes are stored in the iPhone app container with iOS file protection.
 
 ## Build
 
@@ -18,10 +18,8 @@ python3 phone_app/alkitab/stage.py
 open phone_app/alkitab/AlKitabRebuilt.xcodeproj
 ```
 
-Select your Apple development team in the target’s **Signing & Capabilities** settings before building for a physical device.
+Select your Apple development team in **Signing & Capabilities** before building for a physical device.
 
-## Recovered data
+## Recovered chats
 
-`prepare_recovery.py` converts the exported container into the rebuilt app’s `chats.json` and `reader-state.json` files. Paste the path to the exported container as the first argument and use a new private directory as the second. The JSON files belong in the rebuilt app’s `Library/Application Support` directory. They are kept outside the app bundle.
-
-Conversation text, supported image attachments, the Qur’an bookmark, and the Qur’an passage position are available in the rebuild. The conversion also preserves legacy metadata and the recitation timestamp. The app does not import the original model session cache.
+`prepare_recovery.py` converts an original app container into the rebuild’s `chats.json` and an archived `reader-state.json`. Its first argument is the exported container and its second is a new private directory. The chat file belongs in the rebuilt app’s `Library/Application Support` directory. Recovered chats retain their text and supported image attachments and appear under Jin.

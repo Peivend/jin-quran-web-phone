@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fit the artwork just beyond the 72 dp viewport within the 108 dp layer. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/covenant_logo"
+    android:inset="15%" />

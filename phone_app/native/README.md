@@ -1,12 +1,12 @@
-# Jin Quran for Android and iPhone
+# Native phone apps
 
-Each app embeds the existing phone chat screen, including the top-right **Jin / Yeshua** dropdown, separate saved chats, language selection, and temperature. They use the main page's persona prompts with a single local Huihui Qwen3.5 2B Q4_K_M model. Each app keeps its chats in its own private storage.
+The Covenant Scroll for Android uses the same chat interface as the [Covenant Scroll iPhone target](../alkitab/README.md). It includes Jin, Yeshua, and Christ, per-chat context, saved memory notes, streamed Markdown replies, and global chat and bookmark search. It stores conversations and bookmarks in the app’s private device storage.
 
 ## First launch
 
 1. Tap **Download model** to get the 1.27 GB GGUF in your browser, or transfer the verified file from `phone_app/model/jin-phone-model.gguf` to the phone.
 2. Tap **Import GGUF** and select the downloaded file. The app verifies the SHA-256 hash before moving its copy into private storage. Allow space for both copies during import.
-3. Choose Jin or Yeshua and send a message. The first message also loads the model. Chat works offline after import.
+3. Choose Jin, Yeshua, or Christ and send a message in The Covenant Scroll. The first message also loads the model. Chat works offline after import.
 
 The native apps run llama.cpp in-process. Android uses an ARM64 CPU backend. iPhone uses Metal. There is no separate runtime or server to install.
 
@@ -21,7 +21,7 @@ gradle -p phone_app/native/android :app:assembleDebug
 
 Install `phone_app/native/android/app/build/outputs/apk/debug/app-debug.apk` on a 64-bit ARM phone running Android 9 or later. This is a debug-signed APK suitable for sideloading.
 
-## iPhone app
+## Original Jin Quran iPhone target
 
 Requires Xcode on macOS, XcodeGen, and Python 3.
 

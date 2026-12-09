@@ -19,7 +19,8 @@
 
 namespace {
 constexpr int context_size = 4096;
-constexpr int response_tokens = 768;
+constexpr int response_tokens = 1536;
+constexpr int minimum_reply_tokens = 128;
 std::atomic<bool> cancelled{false};
 std::mutex engine_lock;
 
@@ -41,7 +42,7 @@ void append_tokens(const llama_vocab *vocab, std::vector<llama_token> &tokens,
                    const std::string &text, bool special) {
     if (text.empty()) return;
     const auto size = -llama_tokenize(vocab, text.data(), text.size(), nullptr, 0, false, special);
-    if (size <= 0 || tokens.size() + size > context_size - response_tokens) {
+    if (size <= 0 || tokens.size() + size > context_size - minimum_reply_tokens) {
         throw std::runtime_error("The message is too long. Shorten it and try again.");
     }
     const auto offset = tokens.size();
@@ -52,7 +53,7 @@ void append_tokens(const llama_vocab *vocab, std::vector<llama_token> &tokens,
     }
 }
 
-std::string generate(const char *path, const char *system, const char *prompt, float temperature) {
+std::string generate(const char *path, const char *system, const char *prompt, const jin_chat_turn *history, size_t history_count, const char *assistant_prefix, float temperature, int max_tokens, bool &truncated, jin_token_callback callback, void *callback_context) {
     cancelled.store(false);
     static const bool initialized = [] { llama_backend_init(); return true; }();
     (void) initialized;
@@ -76,9 +77,29 @@ std::string generate(const char *path, const char *system, const char *prompt, f
         append_tokens(vocab, tokens, system, false);
         append_tokens(vocab, tokens, "<|im_end|>\n", true);
     }
+    const auto history_offset = tokens.size();
     append_tokens(vocab, tokens, "<|im_start|>user\n", true);
     append_tokens(vocab, tokens, prompt, false);
     append_tokens(vocab, tokens, "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n", true);
+
+    if (*assistant_prefix) {
+        std::vector<llama_token> prefix_tokens;
+        append_tokens(vocab, prefix_tokens, assistant_prefix, false);
+        const auto available = context_size - minimum_reply_tokens - static_cast<int>(tokens.size());
+        const auto keep = std::min<size_t>(prefix_tokens.size(), std::min(available, 768));
+        tokens.insert(tokens.end(), prefix_tokens.end() - keep, prefix_tokens.end());
+    }
+    max_tokens = std::min(max_tokens, context_size - static_cast<int>(tokens.size()));
+    for (size_t i = history_count; i > 0; --i) {
+        const auto &turn = history[i - 1];
+        std::vector<llama_token> turn_tokens;
+        append_tokens(vocab, turn_tokens,
+                      turn.is_assistant ? "<|im_start|>assistant\n" : "<|im_start|>user\n", true);
+        append_tokens(vocab, turn_tokens, turn.content, false);
+        append_tokens(vocab, turn_tokens, "<|im_end|>\n", true);
+        if (tokens.size() + turn_tokens.size() > context_size - max_tokens) break;
+        tokens.insert(tokens.begin() + history_offset, turn_tokens.begin(), turn_tokens.end());
+    }
 
     auto settings = llama_context_default_params();
     settings.n_ctx = context_size;
@@ -111,10 +132,11 @@ std::string generate(const char *path, const char *system, const char *prompt, f
         llama_sampler_chain_add(sampler.get(), llama_sampler_init_greedy());
     }
     std::string answer;
-    for (int count = 0; count < response_tokens; ++count) {
+    for (int count = 0; count < max_tokens; ++count) {
         if (cancelled.load()) throw std::runtime_error("Stopped.");
         auto token = llama_sampler_sample(sampler.get(), ctx.get(), -1);
-        if (llama_vocab_is_eog(vocab, token)) break;
+        if (llama_vocab_is_eog(vocab, token)) return answer;
+        const auto start = answer.size();
         char piece[256];
         int length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
         if (length < 0) {
@@ -124,8 +146,12 @@ std::string generate(const char *path, const char *system, const char *prompt, f
         } else {
             answer.append(piece, length);
         }
-        if (count + 1 < response_tokens) decode(&token, 1);
+        if (callback && answer.size() > start) {
+            callback(callback_context, answer.data() + start, answer.size() - start);
+        }
+        if (count + 1 < max_tokens) decode(&token, 1);
     }
+    truncated = true;
     return answer;
 }
 }
@@ -135,11 +161,12 @@ void jin_cancel(void) {
 }
 
 char *jin_generate(const char *path, const char *system, const char *prompt,
-                   float temperature, int *success) {
+                   const jin_chat_turn *history, size_t history_count, const char *assistant_prefix, float temperature, int max_tokens, int *success, jin_token_callback callback, void *callback_context) {
     try {
         const std::lock_guard<std::mutex> lock(engine_lock);
-        auto result = generate(path, system, prompt, temperature);
-        *success = 1;
+        bool truncated = false;
+        auto result = generate(path, system, prompt, history, history_count, assistant_prefix, temperature, std::clamp(max_tokens, 1, response_tokens), truncated, callback, callback_context);
+        *success = truncated ? 2 : 1;
         return copy_result(result);
     } catch (const std::exception &error) {
         *success = 0;

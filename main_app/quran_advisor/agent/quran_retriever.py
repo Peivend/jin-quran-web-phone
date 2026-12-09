@@ -188,6 +188,22 @@ def init_db(conn: sqlite3.Connection) -> None:
 
 
 def load_json(path: Path = QURAN_JSON) -> list[Ayah]:
+    # The canonical corpus is unnumbered Arabic text, paired by line with the
+    # separate reference file. JSON remains a read-only upgrade fallback.
+    corpus_path = DATA_DIR / "quran_arabic_plain.txt"
+    references_path = DATA_DIR / "quran_arabic_references.txt"
+    if corpus_path.exists() and references_path.exists():
+        texts = [line.strip() for line in corpus_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        refs = [line.strip() for line in references_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if len(texts) != len(refs):
+            raise ValueError(f"Qur’an corpus/reference row mismatch: {len(texts)} verses and {len(refs)} references")
+        ayat = []
+        for ref, text in zip(refs, texts):
+            parts = ref.split("|", 1)
+            if len(parts) != 2 or not all(part.isdigit() for part in parts):
+                raise ValueError(f"Invalid Qur’an reference row: {ref}")
+            ayat.append(Ayah(int(parts[0]), int(parts[1]), text))
+        return ayat
     if not path.exists():
         return []
     raw = json.loads(path.read_text(encoding="utf-8"))
@@ -247,25 +263,70 @@ def list_all_ayat(db_path: Path = QURAN_DB) -> list[Ayah]:
 
 
 def search_ayat(query: str, limit: int = 12, db_path: Path = QURAN_DB) -> list[Ayah]:
+    # Resolve explicit citations before text search so `2:255` cannot be
+    # interpreted as two unrelated FTS tokens and return an arbitrary ayah.
+    refs = re.findall(r"(?<!\d)(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?(?!\d)", query)
+    normalized_query = normalize_arabic(query)
+    for surah, title in SURAH_NAMES.items():
+        for alias in title.split("/"):
+            name = normalize_arabic(alias)
+            if not name:
+                continue
+            match = re.search(
+                rf"(?<!\w){re.escape(name)}\s+(?:(\d{{1,3}})\s+)?(\d{{1,3}})(?:\s*[-–]\s*(\d{{1,3}}))?(?!\d)",
+                normalized_query,
+            )
+            if match:
+                first = match.group(2)
+                last = match.group(3) or first
+                refs.append((str(surah), first, last))
+    if refs:
+        conn = connect(db_path)
+        init_db(conn)
+        found: list[Ayah] = []
+        for surah_s, first_s, last_s in refs:
+            surah, first = int(surah_s), int(first_s)
+            last = int(last_s or first_s)
+            if not (1 <= surah <= 114 and 1 <= first <= last <= 286):
+                continue
+            rows = conn.execute(
+                "SELECT surah, ayah, text FROM ayat WHERE surah = ? AND ayah BETWEEN ? AND ? ORDER BY ayah LIMIT 101",
+                (surah, first, min(last, first + 100)),
+            ).fetchall()
+            found.extend(Ayah(row["surah"], row["ayah"], row["text"]) for row in rows)
+        conn.close()
+        if found:
+            return found[:limit]
+
     normalized = normalize_arabic(query)
     if not normalized:
         return []
 
+    # Citation words and numbers do not belong in the Arabic text index.
+    terms = [term for term in normalized.split() if len(term) > 1 and re.search(r"[\u0600-\u06ff]", term)]
+    if not terms:
+        return []
+    match_query = " OR ".join('"' + term.replace('"', '""') + '"' for term in terms)
+
     conn = connect(db_path)
     init_db(conn)
-    rows = conn.execute(
-        """
+    try:
+        rows = conn.execute(
+            """
         SELECT a.surah, a.ayah, a.text
         FROM ayat_fts f
         JOIN ayat a ON f.ref = printf('%d:%d', a.surah, a.ayah)
         WHERE ayat_fts MATCH ?
+        ORDER BY bm25(ayat_fts), a.surah, a.ayah
         LIMIT ?
         """,
-        (normalized, limit),
-    ).fetchall()
+            (match_query, limit),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        rows = []
 
     if not rows:
-        like_term = f"%{normalized}%"
+        like_term = "%" + terms[0] + "%"
         rows = conn.execute(
             """
             SELECT surah, ayah, text

@@ -172,10 +172,13 @@ def model_messages(persona: str, prompt: str, language: str) -> list[dict[str, s
         return [{"role": "user", "content": user_content}]
 
     spec = source_agents.spec_for("yeshua")
-    missing = [path.name for path in (spec.reality_path, spec.identity_path) if not path.is_file()]
+    source_paths = [spec.reality_path, spec.identity_path]
+    missing = [path.name for path in source_paths if not source_agents.source_file_status(path)["loaded"]]
+    current_status = {"ready": not missing, "missing_sources": missing, "fallback_note": ""}
     if missing:
         raise ValueError("Missing Yeshua source text: " + ", ".join(missing))
-    user_content = source_agents.build_prompt(spec, {"ready": True}, prompt, "", "none", False, MODEL, language)
+    observations = source_agents.source_observation(spec, prompt)
+    user_content = source_agents.build_prompt(spec, current_status, prompt, observations, "none", False, MODEL, language)
     return [{"role": "system", "content": spec.prompt_identity}, {"role": "user", "content": user_content}]
 
 

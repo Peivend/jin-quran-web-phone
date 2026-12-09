@@ -24,10 +24,20 @@ def main(target: Path) -> None:
         shutil.copyfile(PHONE / "web" / name, target / name)
     for name in ("transport.js", "LLAMA-LICENSE.txt"):
         shutil.copyfile(PHONE / "native" / name, target / name)
+    source_data = PHONE.parent / "main_app" / "quran_advisor" / "data"
+    scripture = target / "scripture"
+    scripture.mkdir(parents=True, exist_ok=True)
+    for name in (
+        "quran_arabic_plain.txt", "quran_arabic_references.txt",
+        "new_testament_greek_plain.txt", "new_testament_greek_references.txt",
+        "old_testament_hebrew_plain.txt", "old_testament_hebrew_references.txt",
+    ):
+        shutil.copyfile(source_data / name, scripture / name)
     config = json.loads((PHONE / "phone_model_manifest.json").read_text())
     config.update({
         "jin": string_constant("jin_function.py", "SYSTEM_PROMPT"),
         "yeshua": string_constant("source_agents.py", "YESHUA_SYSTEM_PROMPT"),
+        "christ": string_constant("source_agents.py", "CHRIST_SYSTEM_PROMPT"),
     })
     (target / "config.json").write_text(json.dumps(config), encoding="utf-8")
     (target / "config.js").write_text("window.jinConfig = " + json.dumps(config) + ";\n", encoding="utf-8")

@@ -39,6 +39,30 @@ private struct AppError: LocalizedError {
     init(_ text: String) { errorDescription = text }
 }
 
+private final class ReplyStream {
+    private var bytes = Data()
+    private var lastEmission = -Double.infinity
+    private let emit: (String) -> Void
+
+    init(emit: @escaping (String) -> Void) {
+        self.emit = emit
+    }
+
+    func append(_ pointer: UnsafePointer<CChar>, count: Int) {
+        bytes.append(UnsafeRawPointer(pointer).assumingMemoryBound(to: UInt8.self), count: count)
+        flush()
+    }
+
+    func flush(force: Bool = false) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard !bytes.isEmpty, force || now - lastEmission >= 0.045,
+              let text = String(data: bytes, encoding: .utf8) else { return }
+        bytes.removeAll(keepingCapacity: true)
+        lastEmission = now
+        emit(text)
+    }
+}
+
 final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavigationDelegate, UIDocumentPickerDelegate {
     // All inference, file writes, and checksum work use one worker.
     private let worker = DispatchQueue(label: "org.jinquran.phone.worker", qos: .userInitiated)
@@ -49,6 +73,9 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
     private var model: URL!
     private var chats: URL!
     private var reader: URL!
+    private var memory: URL!
+    private var bookmarks: URL!
+    private var scriptureTextByKey: [String: String] = [:]
     private var importing = false
     private var importError: String?
 
@@ -75,6 +102,7 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
         }
         index = assets.appendingPathComponent("index.html")
         config = try JSONDecoder().decode(AppConfig.self, from: Data(contentsOf: assets.appendingPathComponent("config.json")))
+        scriptureTextByKey = loadScriptureReferences(assets: assets)
         let support = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         var models = support.appendingPathComponent("Models", isDirectory: true)
         try fm.createDirectory(at: models, withIntermediateDirectories: true)
@@ -84,6 +112,8 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
         model = models.appendingPathComponent("jin-phone-model.gguf")
         chats = support.appendingPathComponent("chats.json")
         reader = support.appendingPathComponent("reader-state.json")
+        memory = support.appendingPathComponent("memory-notes.json")
+        bookmarks = support.appendingPathComponent("bookmarks.json")
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "jin")
@@ -103,14 +133,26 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
             browser.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
         ])
         web = browser
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardWillShow),
+                                               name: UIResponder.keyboardWillShowNotification, object: nil)
         browser.loadFileURL(index, allowingReadAccessTo: assets)
+    }
+
+    @objc private func keyboardWillShow() {
+        web.evaluateJavaScript("window.dispatchEvent(new Event('covenant-keyboard-show'))", completionHandler: nil)
     }
 
     func webView(
         _ webView: WKWebView, decidePolicyFor navigation: WKNavigationAction,
         decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
-        decisionHandler(navigation.request.url == index ? .allow : .cancel)
+        let url = navigation.request.url
+        if let url, navigation.navigationType == .linkActivated, ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            UIApplication.shared.open(url)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(url == index ? .allow : .cancel)
     }
 
     private func reply(_ id: Int, _ value: Any = NSNull(), error: String? = nil) {
@@ -154,6 +196,13 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
                 present(picker, animated: true)
             }
             reply(id, true)
+        case "copyText":
+            guard let text = data["text"] as? String else {
+                reply(id, error: "No message to copy.")
+                return
+            }
+            UIPasteboard.general.setItems([[UTType.plainText.identifier: text]], options: [.localOnly: true])
+            reply(id, true)
         case "cancel":
             jin_cancel()
             reply(id, true)
@@ -174,24 +223,202 @@ final class JinPhoneController: UIViewController, WKScriptMessageHandler, WKNavi
                 guard let content = data["content"] as? String else { throw AppError("App data is missing.") }
                 try Data(content.utf8).write(to: path, options: .atomic)
                 reply(id, true)
+            case "readMemory", "readBookmarks":
+                let path = action == "readMemory" ? memory! : bookmarks!
+                let value = fm.fileExists(atPath: path.path) ? try String(contentsOf: path, encoding: .utf8) : ""
+                reply(id, value)
+            case "writeMemory", "writeBookmarks":
+                let path = action == "writeMemory" ? memory! : bookmarks!
+                guard let content = data["content"] as? String else { throw AppError("App data is missing.") }
+                try Data(content.utf8).write(to: path, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                reply(id, true)
             case "generate":
                 guard let system = data["system"] as? String, let prompt = data["prompt"] as? String,
                       let temperature = data["temperature"] as? Double else { throw AppError("Invalid chat request.") }
+                let persona = data["scripturePersona"] as? String ?? "jin"
                 guard fm.fileExists(atPath: model.path) else { throw AppError("Import the 2B model first.") }
+                let scriptureContext = localScriptureContext(prompt: prompt, persona: persona)
+                let groundedSystem = [system, scriptureContext].filter { !$0.isEmpty }.joined(separator: "\n\n")
+                let history = (data["history"] as? [[String: String]] ?? []).suffix(9)
+                var historyStrings: [UnsafeMutablePointer<CChar>] = []
+                defer { historyStrings.forEach { free($0) } }
+                var turns: [jin_chat_turn] = []
+                for item in history {
+                    guard let role = item["role"], role == "user" || role == "assistant",
+                          let content = item["content"], let cString = strdup(String(content.prefix(320))) else { continue }
+                    historyStrings.append(cString)
+                    turns.append(jin_chat_turn(content: UnsafePointer(cString), is_assistant: role == "assistant" ? 1 : 0))
+                }
+                let assistantPrefix = String((data["assistantPrefix"] as? String ?? "").suffix(1500))
+                let maxTokens = Int32(clamping: data["maxTokens"] as? Int ?? 768)
                 var success: Int32 = 0
-                guard let raw = jin_generate(model.path, system, prompt, Float(temperature), &success) else {
+                let stream: ReplyStream? = (data["stream"] as? Bool == true) ? ReplyStream { [weak self] text in
+                    DispatchQueue.main.async {
+                        self?.web.callAsyncJavaScript(
+                            "window.jinNativeDelta(id, text)",
+                            arguments: ["id": id, "text": text], in: nil, in: .page, completionHandler: nil
+                        )
+                    }
+                } : nil
+                let receive: jin_token_callback = { context, bytes, count in
+                    guard let context, let bytes else { return }
+                    Unmanaged<ReplyStream>.fromOpaque(context).takeUnretainedValue().append(bytes, count: count)
+                }
+                let result = withExtendedLifetime(stream) {
+                    turns.withUnsafeBufferPointer {
+                        jin_generate(model.path, groundedSystem, prompt, $0.baseAddress, $0.count, assistantPrefix, Float(temperature), maxTokens,
+                                     &success, stream == nil ? nil : receive, stream.map { Unmanaged.passUnretained($0).toOpaque() })
+                    }
+                }
+                stream?.flush(force: true)
+                guard let raw = result else {
                     throw AppError("Local inference failed.")
                 }
                 defer { jin_free(raw) }
                 let text = String(cString: raw)
                 if success == 0 { throw AppError(text) }
-                reply(id, text)
+                if stream != nil {
+                    reply(id, ["output": text, "truncated": success == 2] as [String: Any])
+                } else {
+                    reply(id, text)
+                }
             default:
                 throw AppError("Unknown app request.")
             }
         } catch {
             reply(id, error: error.localizedDescription)
         }
+    }
+
+    private func loadScriptureReferences(assets: URL) -> [String: String] {
+        let directory = assets.appendingPathComponent("scripture", isDirectory: true)
+        let sources: [(String, String, String)] = [
+            ("quran", "quran_arabic_plain.txt", "quran_arabic_references.txt"),
+            ("nt", "new_testament_greek_plain.txt", "new_testament_greek_references.txt"),
+            ("ot", "old_testament_hebrew_plain.txt", "old_testament_hebrew_references.txt"),
+        ]
+        var records: [String: String] = [:]
+        for (source, corpusName, referencesName) in sources {
+            guard
+                let corpus = try? String(contentsOf: directory.appendingPathComponent(corpusName), encoding: .utf8),
+                let referenceText = try? String(contentsOf: directory.appendingPathComponent(referencesName), encoding: .utf8)
+            else { continue }
+            let verses = corpus.components(separatedBy: .newlines).filter { !$0.isEmpty }
+            let references = referenceText.components(separatedBy: .newlines).filter { !$0.isEmpty }
+            guard verses.count == references.count else { continue }
+            for (verse, reference) in zip(verses, references) {
+                let parts = reference.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                if source == "quran", parts.count == 2 {
+                    records["quran|\(parts[0])|\(parts[1])"] = verse
+                } else if source != "quran", parts.count == 3 {
+                    records["\(source)|\(normalizedReference(parts[0]))|\(parts[1])|\(parts[2])"] = verse
+                }
+            }
+        }
+        return records
+    }
+
+    private func normalizedReference(_ value: String) -> String {
+        value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+            .replacingOccurrences(of: "[^a-z0-9 ]", with: "", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    private func localScriptureContext(prompt: String, persona: String) -> String {
+        var matches: [String] = []
+        var seen = Set<String>()
+        var foundBookReference = false
+        let oldTestament = [
+            "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua", "Judges", "Ruth",
+            "1 Samuel", "2 Samuel", "1 Kings", "2 Kings", "1 Chronicles", "2 Chronicles", "Ezra",
+            "Nehemiah", "Esther", "Job", "Psalms", "Proverbs", "Ecclesiastes", "Song of Songs",
+            "Isaiah", "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+            "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi",
+        ]
+        let newTestament = [
+            "Matthew", "Mark", "Luke", "John", "Acts", "Romans", "1 Corinthians", "2 Corinthians",
+            "Galatians", "Ephesians", "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians",
+            "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James", "1 Peter", "2 Peter",
+            "1 John", "2 John", "3 John", "Jude", "Revelation",
+        ]
+        let aliases: [String: String] = [
+            "gen": "Genesis", "gen.": "Genesis", "exod": "Exodus", "lev": "Leviticus", "num": "Numbers",
+            "deut": "Deuteronomy", "ps": "Psalms", "psalm": "Psalms", "prov": "Proverbs", "isa": "Isaiah",
+            "jer": "Jeremiah", "ezek": "Ezekiel", "matt": "Matthew", "jn": "John", "rom": "Romans",
+            "1 cor": "1 Corinthians", "2 cor": "2 Corinthians", "1 thess": "1 Thessalonians",
+            "2 thess": "2 Thessalonians", "1 tim": "1 Timothy", "2 tim": "2 Timothy", "heb": "Hebrews",
+            "1 pet": "1 Peter", "2 pet": "2 Peter", "rev": "Revelation",
+        ]
+        let books: [(String, String, String)] =
+            (persona == "jin" ? [] : oldTestament.map { ("ot", $0, $0) }) +
+            (persona == "jin" ? [] : newTestament.map { ("nt", $0, $0) }) +
+            (persona == "jin" ? [] : aliases.map { key, value in (oldTestament.contains(value) ? "ot" : "nt", value, key) })
+
+        for (source, book, alias) in books.sorted(by: { $0.2.count > $1.2.count }) {
+            let escaped = NSRegularExpression.escapedPattern(for: alias)
+            let pattern = "(?i)(?<![\\p{L}\\p{N}])\(escaped)\\s+(\\d{1,3})\\s*[:.,]\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?"
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            let range = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
+            for result in regex.matches(in: prompt, range: range) {
+                if book == "John", let start = Range(result.range, in: prompt) {
+                    let prefix = prompt[..<start.lowerBound].split(whereSeparator: \.isWhitespace).last
+                    if prefix.flatMap({ Int($0) }) != nil { continue }
+                }
+                foundBookReference = true
+                guard let chapterRange = Range(result.range(at: 1), in: prompt),
+                      let verseRange = Range(result.range(at: 2), in: prompt),
+                      let chapter = Int(prompt[chapterRange]),
+                      let firstVerse = Int(prompt[verseRange]) else { continue }
+                let lastVerse: Int
+                if result.range(at: 3).location != NSNotFound,
+                   let lastRange = Range(result.range(at: 3), in: prompt), let parsed = Int(prompt[lastRange]) {
+                    lastVerse = min(parsed, firstVerse + 100)
+                } else { lastVerse = firstVerse }
+                for verse in firstVerse...max(firstVerse, lastVerse) {
+                    let key = "\(source)|\(normalizedReference(book))|\(chapter)|\(verse)"
+                    if let text = scriptureTextByKey[key], seen.insert(key).inserted {
+                        matches.append("- \(book) \(chapter):\(verse): \(text)")
+                    }
+                }
+            }
+        }
+
+        let explicitQuranPattern = "(?i)(?:qur['’]?an|surah|sura|ayah|aya|ayat)\\s+(\\d{1,3})\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?"
+        let numericQuranPattern = "(?<![\\p{L}\\p{N}])([1-9]\\d?)\\s*[:.]\\s*(\\d{1,3})(?:\\s*[-–]\\s*(\\d{1,3}))?"
+        let quranPatterns = [explicitQuranPattern] + ((persona == "jin" || (persona == "christ" && !foundBookReference)) ? [numericQuranPattern] : [])
+        for pattern in quranPatterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
+            let range = NSRange(prompt.startIndex..<prompt.endIndex, in: prompt)
+            for result in regex.matches(in: prompt, range: range) {
+                let groupOffset = pattern == explicitQuranPattern ? 1 : 1
+                guard let surahRange = Range(result.range(at: groupOffset), in: prompt),
+                      let ayahRange = Range(result.range(at: groupOffset + 1), in: prompt),
+                      let surah = Int(prompt[surahRange]), let firstAyah = Int(prompt[ayahRange]) else { continue }
+                let lastAyah: Int
+                if result.range(at: groupOffset + 2).location != NSNotFound,
+                   let lastRange = Range(result.range(at: groupOffset + 2), in: prompt), let parsed = Int(prompt[lastRange]) {
+                    lastAyah = min(parsed, firstAyah + 100)
+                } else { lastAyah = firstAyah }
+                for ayah in firstAyah...max(firstAyah, lastAyah) {
+                    let key = "quran|\(surah)|\(ayah)"
+                    if let text = scriptureTextByKey[key], seen.insert(key).inserted {
+                        matches.append("- \(surah):\(ayah): \(text)")
+                    }
+                }
+            }
+        }
+
+        if persona == "jin" {
+            let header = "Qur’an corpus lookup (Arabic text or explicit surah:ayah reference):"
+            guard !matches.isEmpty else {
+                return "\(header)\nNo exact reference or direct Arabic text match was found. Do not invent a Qur’an reference; say the local lookup did not resolve it."
+            }
+            return "\(header)\n\(matches.joined(separator: "\n"))\nCite only the references listed above. Use the displayed Arabic text for those references."
+        }
+        guard !matches.isEmpty else {
+            return "Exact local scripture reference lookup found no passage for this request. Do not invent a citation."
+        }
+        return "Exact local scripture reference lookup:\nUse these corpus records as the citation source. Do not substitute a different verse.\n\(matches.joined(separator: "\n"))"
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {

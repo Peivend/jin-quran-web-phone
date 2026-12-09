@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from agent import adapter_chain, chat_assets, context_manager, identity_memory, jesus_retriever, translation
+from agent import adapter_chain, chat_assets, context_manager, identity_memory, jesus_retriever, scripture_sources, translation
 from agent.hermes_model import generate, generate_with_hermes, runtime_status
 from agent.quran_retriever import list_all_ayat
 from tools import document_workspace, hermes_gateway, tts as tts_tool, web_search
@@ -32,31 +32,45 @@ TORAH_HEBREW_PATH = ROOT / "data" / "torah_hebrew.json"
 NEW_TESTAMENT_KOINE_PATH = ROOT / "data" / "new_testament_koine_greek.json"
 TORAH_HEBREW_TEXT_PATH = ROOT / "data" / "torah_hebrew_text.json"
 NEW_TESTAMENT_KOINE_TEXT_PATH = ROOT / "data" / "new_testament_koine_greek_text.json"
+HEBREW_OLD_TESTAMENT_PATH = ROOT / "data" / "old_testament_hebrew_plain.txt"
+GREEK_NEW_TESTAMENT_PATH = ROOT / "data" / "new_testament_greek_plain.txt"
 
 
 def source_file_status(path: Path) -> dict[str, object]:
     exists = path.exists()
     item_count = 0
+    references_path = path.with_name(path.name.replace("_plain.txt", "_references.txt")) if path.name.endswith("_plain.txt") else None
+    references_aligned = True
     if exists:
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                item_count = len(data)
-            elif isinstance(data, dict):
-                for key in ("verses", "items", "books"):
-                    value = data.get(key)
-                    if isinstance(value, list):
-                        item_count = len(value)
-                        break
-                if not item_count:
+            if path.suffix.lower() == ".json":
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, list):
                     item_count = len(data)
+                elif isinstance(data, dict):
+                    for key in ("verses", "items", "books"):
+                        value = data.get(key)
+                        if isinstance(value, list):
+                            item_count = len(value)
+                            break
+                    if not item_count:
+                        item_count = len(data)
+            else:
+                item_count = len(load_source_items(path))
         except (OSError, json.JSONDecodeError):
             item_count = 0
+    if references_path and exists:
+        try:
+            reference_count = sum(1 for line in references_path.read_text(encoding="utf-8").splitlines() if line.strip()) if references_path.exists() else 0
+            references_aligned = reference_count == item_count and reference_count > 0
+        except OSError:
+            references_aligned = False
     return {
         "path": str(path.relative_to(ROOT)),
-        "loaded": exists and item_count > 0,
+        "loaded": exists and item_count > 0 and references_aligned,
         "exists": exists,
         "item_count": item_count,
+        "references_path": str(references_path.relative_to(ROOT)) if references_path and references_path.exists() else "",
         "sha256": sha256(path.read_bytes()).hexdigest() if exists else "",
     }
 
@@ -64,6 +78,11 @@ def source_file_status(path: Path) -> dict[str, object]:
 def load_source_items(path: Path) -> list[dict[str, object]]:
     if not path.exists():
         return []
+    name = path.name.lower()
+    if "greek" in name or "new_testament" in name:
+        return scripture_sources.load_rows(path, "new_testament")
+    if "hebrew" in name or "tanakh" in name or "torah" in name:
+        return scripture_sources.load_rows(path, "old_testament")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -73,10 +92,10 @@ def load_source_items(path: Path) -> list[dict[str, object]]:
 
 def status() -> dict[str, object]:
     ayat = list_all_ayat()
-    torah = source_file_status(TORAH_HEBREW_TEXT_PATH if TORAH_HEBREW_TEXT_PATH.exists() else TORAH_HEBREW_PATH)
-    new_testament = source_file_status(
-        NEW_TESTAMENT_KOINE_TEXT_PATH if NEW_TESTAMENT_KOINE_TEXT_PATH.exists() else NEW_TESTAMENT_KOINE_PATH
-    )
+    torah_path = HEBREW_OLD_TESTAMENT_PATH if HEBREW_OLD_TESTAMENT_PATH.exists() else (TORAH_HEBREW_TEXT_PATH if TORAH_HEBREW_TEXT_PATH.exists() else TORAH_HEBREW_PATH)
+    nt_path = GREEK_NEW_TESTAMENT_PATH if GREEK_NEW_TESTAMENT_PATH.exists() else (NEW_TESTAMENT_KOINE_TEXT_PATH if NEW_TESTAMENT_KOINE_TEXT_PATH.exists() else NEW_TESTAMENT_KOINE_PATH)
+    torah = source_file_status(torah_path)
+    new_testament = source_file_status(nt_path)
     return {
         "name": "jesus",
         "system_prompt": SYSTEM_PROMPT,
@@ -322,11 +341,26 @@ def shared_adapter_preamble(current_status: dict[str, object]) -> str:
 
 
 def source_observation(user_prompt: str, model: str | None = None) -> str:
+    torah_path = HEBREW_OLD_TESTAMENT_PATH if HEBREW_OLD_TESTAMENT_PATH.exists() else (TORAH_HEBREW_TEXT_PATH if TORAH_HEBREW_TEXT_PATH.exists() else TORAH_HEBREW_PATH)
+    nt_path = GREEK_NEW_TESTAMENT_PATH if GREEK_NEW_TESTAMENT_PATH.exists() else (NEW_TESTAMENT_KOINE_TEXT_PATH if NEW_TESTAMENT_KOINE_TEXT_PATH.exists() else NEW_TESTAMENT_KOINE_PATH)
+    torah_items = load_source_items(torah_path)
+    nt_items = load_source_items(nt_path)
+    torah_exact = scripture_sources.find_reference(user_prompt, "old_testament", torah_items)
+    nt_exact = scripture_sources.find_reference(user_prompt, "new_testament", nt_items)
+    if torah_exact or nt_exact:
+        lines = ["Exact local scripture reference lookup:", "Use these corpus records as the citation source. Do not substitute a different verse."]
+        if torah_exact:
+            lines.append("Hebrew Old Testament:")
+            lines.extend(f"- {item['ref']}: {item['text']}" for item in torah_exact)
+        if nt_exact:
+            lines.append("Koine Greek New Testament:")
+            lines.extend(f"- {item['ref']}: {item['text']}" for item in nt_exact)
+        return "\n".join(lines)
     expansion = source_query_expansion(user_prompt, model=model)
     retrieval = jesus_retriever.retrieve(
         user_prompt,
-        load_source_items(TORAH_HEBREW_TEXT_PATH if TORAH_HEBREW_TEXT_PATH.exists() else TORAH_HEBREW_PATH),
-        load_source_items(NEW_TESTAMENT_KOINE_TEXT_PATH if NEW_TESTAMENT_KOINE_TEXT_PATH.exists() else NEW_TESTAMENT_KOINE_PATH),
+        torah_items,
+        nt_items,
         limit_each=5,
         expansion=expansion,
     )

@@ -1,9 +1,12 @@
 package org.jinquran.phone;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.AtomicFile;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -11,6 +14,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -18,6 +22,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
@@ -29,7 +35,8 @@ public final class MainActivity extends Activity {
 
     static { System.loadLibrary("jin_phone"); }
 
-    private static native byte[] generateNative(byte[] path, byte[] system, byte[] prompt, float temperature);
+    private static native byte[] generateNative(byte[] path, byte[] system, byte[] prompt,
+        byte[][] history, boolean[] assistant, byte[] prefix, float temperature, int maxTokens, ReplyStream stream);
     private static native void cancelNative();
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -37,6 +44,9 @@ public final class MainActivity extends Activity {
     private JSONObject config;
     private File model;
     private AtomicFile chats;
+    private AtomicFile memory;
+    private AtomicFile bookmarks;
+    private boolean keyboardVisible;
     private volatile boolean importing;
     private volatile boolean generating;
     private volatile String importError;
@@ -55,6 +65,8 @@ public final class MainActivity extends Activity {
 
         model = new File(getFilesDir(), "jin-phone-model.gguf");
         chats = new AtomicFile(new File(getFilesDir(), "chats.json"));
+        memory = new AtomicFile(new File(getFilesDir(), "memory-notes.json"));
+        bookmarks = new AtomicFile(new File(getFilesDir(), "bookmarks.json"));
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -62,7 +74,17 @@ public final class MainActivity extends Activity {
         web.getSettings().setBlockNetworkLoads(true);
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !INDEX.equals(request.getUrl().toString());
+                Uri url = request.getUrl();
+                if (INDEX.equals(url.toString())) return false;
+                String scheme = url.getScheme();
+                if (request.isForMainFrame() && request.hasGesture() && ("http".equals(scheme) || "https".equals(scheme))) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, url));
+                    } catch (android.content.ActivityNotFoundException ignored) {
+                        // This device has no browser that can open the link.
+                    }
+                }
+                return true;
             }
         });
         web.addJavascriptInterface(new Bridge(), "JinAndroid");
@@ -76,6 +98,11 @@ public final class MainActivity extends Activity {
                 android.graphics.Insets edges = insets.getInsets(
                     android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());
                 view.setPadding(edges.left, edges.top, edges.right, edges.bottom);
+                boolean visible = insets.isVisible(android.view.WindowInsets.Type.ime());
+                if (visible && !keyboardVisible) {
+                    web.evaluateJavascript("window.dispatchEvent(new Event('covenant-keyboard-show'))", null);
+                }
+                keyboardVisible = visible;
                 return insets;
             });
             root.requestApplyInsets();
@@ -92,9 +119,41 @@ public final class MainActivity extends Activity {
             : String.valueOf(value);
         String encodedError = error == null ? "null" : JSONObject.quote(error);
         String result = "window.jinNativeReply(" + id + "," + encodedValue + "," + encodedError + ")";
+        sendJavascript(result);
+    }
+
+    private void sendJavascript(String command) {
         runOnUiThread(() -> {
-            if (!isDestroyed()) web.evaluateJavascript(result, null);
+            if (!isDestroyed()) web.evaluateJavascript(command, null);
         });
+    }
+
+    private final class ReplyStream {
+        private final int id;
+        private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
+        private long lastEmission;
+
+        ReplyStream(int id) { this.id = id; }
+
+        // Called by JNI, on the generation worker.
+        void append(byte[] chunk) {
+            pending.write(chunk, 0, chunk.length);
+            flush(false);
+        }
+
+        void flush(boolean force) {
+            long now = SystemClock.uptimeMillis();
+            if (pending.size() == 0 || (!force && now - lastEmission < 45)) return;
+            try {
+                String text = StandardCharsets.UTF_8.newDecoder()
+                    .decode(ByteBuffer.wrap(pending.toByteArray())).toString();
+                pending.reset();
+                lastEmission = now;
+                sendJavascript("window.jinNativeDelta(" + id + "," + JSONObject.quote(text) + ")");
+            } catch (CharacterCodingException partialCharacter) {
+                // A model token can contain only part of a UTF-8 character.
+            }
+        }
     }
 
     private final class Bridge {
@@ -134,6 +193,14 @@ public final class MainActivity extends Activity {
                     }
                 });
                 break;
+            case "copyText":
+                String text = message.getString("text");
+                runOnUiThread(() -> {
+                    ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+                    clipboard.setPrimaryClip(ClipData.newPlainText("The Covenant Scroll", text));
+                    reply(id, true, null);
+                });
+                break;
             case "cancel":
                 cancelNative();
                 reply(id, true, null);
@@ -147,16 +214,22 @@ public final class MainActivity extends Activity {
         try {
             switch (message.getString("action")) {
                 case "readChats":
-                    reply(id, chats.getBaseFile().exists()
-                        ? new String(chats.readFully(), StandardCharsets.UTF_8) : "", null);
+                case "readMemory":
+                case "readBookmarks":
+                    AtomicFile source = storageFor(message.getString("action").substring(4));
+                    reply(id, source.getBaseFile().exists()
+                        ? new String(source.readFully(), StandardCharsets.UTF_8) : "", null);
                     break;
                 case "writeChats":
-                    FileOutputStream handle = chats.startWrite();
+                case "writeMemory":
+                case "writeBookmarks":
+                    AtomicFile destination = storageFor(message.getString("action").substring(5));
+                    FileOutputStream handle = destination.startWrite();
                     try {
                         handle.write(utf8(message.getString("content")));
-                        chats.finishWrite(handle);
+                        destination.finishWrite(handle);
                     } catch (Exception error) {
-                        chats.failWrite(handle);
+                        destination.failWrite(handle);
                         throw error;
                     }
                     reply(id, true, null);
@@ -165,11 +238,34 @@ public final class MainActivity extends Activity {
                     if (!model.isFile()) throw new IOException("Import the 2B model first.");
                     generating = true;
                     try {
-                        byte[] result = generateNative(utf8(model.getAbsolutePath()), utf8(message.getString("system")),
-                            utf8(message.getString("prompt")), (float) message.getDouble("temperature"));
+                        JSONArray history = message.optJSONArray("history");
+                        int count = history == null ? 0 : Math.min(history.length(), 9);
+                        byte[][] turns = new byte[count][];
+                        boolean[] assistant = new boolean[count];
+                        for (int i = 0; i < count; i++) {
+                            JSONObject turn = history.getJSONObject(history.length() - count + i);
+                            String content = turn.getString("content");
+                            turns[i] = utf8(content.substring(0, Math.min(320, content.length())));
+                            assistant[i] = "assistant".equals(turn.getString("role"));
+                        }
+                        ReplyStream stream = message.optBoolean("stream") ? new ReplyStream(id) : null;
+                        byte[] result;
+                        try {
+                            result = generateNative(utf8(model.getAbsolutePath()), utf8(message.getString("system")),
+                                utf8(message.getString("prompt")), turns, assistant,
+                                utf8(message.optString("assistantPrefix")), (float) message.getDouble("temperature"),
+                                message.optInt("maxTokens", 768), stream);
+                        } finally {
+                            if (stream != null) stream.flush(true);
+                        }
+                        if (result == null || result.length == 0) throw new IOException("Local inference failed.");
                         String text = new String(result, 1, result.length - 1, StandardCharsets.UTF_8);
-                        if (result[0] == 1) reply(id, text, null);
-                        else reply(id, null, text.isEmpty() ? "Local inference failed." : text);
+                        if (result[0] == 0) throw new IOException(text.isEmpty() ? "Local inference failed." : text);
+                        if (stream == null) {
+                            reply(id, text, null);
+                        } else {
+                            reply(id, new JSONObject().put("output", text).put("truncated", result[0] == 2), null);
+                        }
                     } finally {
                         generating = false;
                     }
@@ -179,6 +275,14 @@ public final class MainActivity extends Activity {
             }
         } catch (Exception error) {
             reply(id, null, error.getMessage());
+        }
+    }
+
+    private AtomicFile storageFor(String name) {
+        switch (name) {
+            case "Memory": return memory;
+            case "Bookmarks": return bookmarks;
+            default: return chats;
         }
     }
 

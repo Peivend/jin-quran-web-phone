@@ -1,76 +1,113 @@
-.kitab-icon {
+.covenant-chat {
+  padding: 0;
+  min-height: 0;
+}
+
+.covenant-chat .chat-window {
+  height: 100dvh;
+  min-height: 0;
+}
+
+.covenant-chat .chat-header:has(.vessel-title[data-vessel="jin"]) {
+  padding-bottom: 21px;
+}
+
+@media (max-width: 760px) {
+  .covenant-chat .chat-header:has(.vessel-title[data-vessel="jin"]) {
+    padding-bottom: 17px;
+  }
+}
+
+.covenant-chat .chat-window.header-collapsed .chat-header:has(.vessel-title[data-vessel="jin"]) {
+  padding-bottom: 15px;
+}
+
+.covenant-chat .chat-header-main {
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.covenant-chat .chat-header-main > span {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  text-align: center;
+}
+
+.covenant-chat .chat-header-main > div {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.vessel-title {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: -4px 0 0;
+  color: var(--gold-2);
+  text-align: center;
+  font: normal clamp(22px, calc(6vw + 2px), 38px) / 1.15 Georgia, "Times New Roman", serif;
+}
+
+.vessel-title[data-vessel="jin"] {
+  margin-top: -6px;
+}
+
+.vessel-scriptures {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.covenant-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(20px, 6vw, 36px);
+  line-height: 1.15;
+}
+
+.covenant-title img {
   width: 30px;
   height: 30px;
   object-fit: contain;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
 }
 
-.kitab-navigation {
+.covenant-chat #persona {
+  width: 100%;
+  min-width: 0;
+}
+
+.covenant-chat #collapseHeader {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin: 8px 0;
+  place-items: center;
+  grid-column: 2;
+  grid-row: 1;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 
-.kitab-navigation [aria-pressed="true"] {
-  border-color: var(--gold);
-  color: var(--gold-2);
+.toolbar-chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 160ms ease;
 }
 
-.kitab-navigation + .kitab-reader + .chat-window,
-.kitab-reader {
-  height: calc(100dvh - 128px);
+[aria-expanded="true"] > .toolbar-chevron {
+  transform: translateY(2px) rotate(225deg);
 }
 
-.kitab-reader {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 14px;
-}
-
-.kitab-reader h1 {
-  margin: 0;
-  color: var(--gold-2);
-}
-
-.kitab-reader[hidden],
-.chat-window[hidden],
-.kitab-reader [hidden] {
-  display: none;
-}
-
-.reader-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.reader-actions button {
-  flex-shrink: 0;
-}
-
-#readerText {
-  overflow: auto;
-  padding: 8px 4px;
-  min-height: 0;
-  font: 1.35rem / 1.8 Georgia, serif;
-}
-
-#readerText[dir="rtl"] {
-  font-size: 1.75rem;
-  font-family: "Geeza Pro", serif;
-}
-
-#readerText p {
-  margin: 0;
-  padding: 0.6em 0;
-  border-bottom: 1px solid var(--border);
-}
-
-#readerText small {
-  color: var(--gold-2);
-  margin-inline-end: 0.65em;
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-chevron { transition: none; }
 }
 
 .message-body img {
@@ -81,47 +118,416 @@
   object-fit: contain;
 }
 
-.kitab-panel {
-  background: var(--surface);
+#memoryDialog {
+  width: min(460px, calc(100% - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 16px;
+  color: var(--text);
+  background: var(--panel);
   border: 1px solid var(--border);
-  padding: clamp(14px, 4vw, 24px);
 }
 
-.kitab-panel h1 {
-  margin: 0 0 16px;
-  color: var(--gold-2);
+#memoryDialog::backdrop {
+  background: rgb(0 0 0 / 65%);
 }
 
-.kitab-links {
+.memory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#memoryForm, #memoryList {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 
-.kitab-links button {
-  min-height: 76px;
+#memoryList article {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+#memoryList small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+#memoryList p {
+  white-space: pre-wrap;
+}
+
+/* iOS zooms focused text fields whose computed font size is below 16px. */
+.covenant-chat textarea,
+.covenant-chat input {
+  font-size: 16px;
+}
+
+.chat-name-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 5px;
+}
+
+.memory-actions {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 5px;
+}
+
+.memory-actions #openMemory {
+  min-width: 0;
+  padding-inline: 5px;
+}
+
+#toggleMemory {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--gold-2);
+}
+
+#toggleMemory svg {
+  width: 21px;
+  height: 21px;
+}
+
+#toggleMemory[aria-pressed="false"] {
+  color: var(--muted);
+}
+
+#renameJinChat {
+  padding: 0;
+  font-size: 19px;
+}
+
+#renameChatDialog {
+  width: min(460px, calc(100% - 24px));
+  padding: 16px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+#renameChatDialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.covenant-chat #jinModelState:empty {
+  display: none;
+}
+
+.covenant-page,
+.covenant-page body,
+.covenant-chat {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.covenant-chat .chat-window {
+  height: 100%;
+}
+
+.covenant-chat .chat-form {
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+}
+
+#composerAction {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+#composerAction svg {
+  width: 26px;
+  height: 26px;
+}
+
+#composerAction .composer-stop,
+#composerAction[data-mode="stop"] .composer-send {
+  display: none;
+}
+
+#composerAction[data-mode="stop"] .composer-stop {
+  display: block;
+}
+
+.covenant-chat .chat-form textarea {
+  min-height: 44px;
+  max-height: 132px;
+  line-height: 22px;
+  padding-block: 10px;
+  resize: none;
+  overflow-y: hidden;
+}
+
+#renameJinChat {
+  display: grid;
+  place-items: center;
+}
+
+#renameJinChat svg {
+  width: 28px;
+  height: 28px;
+}
+
+.covenant-chat #collapseHeader,
+.covenant-chat #composerAction {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.covenant-chat #collapseHeader:focus-visible,
+.covenant-chat #composerAction:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.reply-generating .message-label {
+  text-shadow: 0 0 8px var(--cyan);
+}
+
+.reply-settling {
+  animation: reply-settle 650ms ease-out both;
+}
+
+@keyframes reply-settle {
+  from {
+    color: #b6fbff;
+    text-shadow: 0 0 5px var(--cyan), 0 0 12px var(--cyan);
+  }
+  to {
+    color: inherit;
+    text-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reply-settling { animation: none; }
+}
+
+.formatted-message {
   white-space: normal;
+  word-break: normal;
+  line-height: 1.5;
 }
 
-.kitab-navigation {
-  grid-template-columns: repeat(2, 1fr);
+.formatted-message :is(p, ul, ol, blockquote, pre, table, h1, h2, h3, h4, h5, h6) {
+  margin: 0 0 0.65em;
 }
 
-.kitab-navigation ~ .chat-window {
-  height: calc(100dvh - 128px);
+.formatted-message .math-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
-#kitabBuildDetails {
+.formatted-message > :last-child {
+  margin-bottom: 0;
+}
+
+.formatted-message :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--gold-2);
+  font-family: inherit;
+  font-size: 1.12em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.formatted-message :is(ul, ol) {
+  padding-inline-start: 1.45em;
+}
+
+.formatted-message blockquote {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: 0.75em;
+}
+
+.formatted-message code {
+  background: var(--bg);
+  padding: 0.1em 0.25em;
+}
+
+.formatted-message pre {
+  padding: 0.55em;
+  overflow-x: auto;
+  background: var(--bg);
+}
+
+.formatted-message pre code {
+  padding: 0;
+  white-space: pre;
+}
+
+.formatted-message table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.formatted-message :is(th, td) {
+  padding: 0.3em 0.5em;
+  border: 1px solid var(--border);
+}
+
+.formatted-message a {
+  color: var(--cyan);
+}
+
+.covenant-chat .chat-messages > .message {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.reply-limit {
+  display: block;
+  margin-top: 0.6em;
+  color: var(--gold-2);
+}
+
+.message-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.message-retry {
+  margin-inline-end: auto;
+}
+
+.message-icon {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: #9198a3;
+  background: transparent;
+  border: 0;
+}
+
+.message-icon svg,
+#deleteBookmark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.message-bookmark.has-bookmark {
+  color: var(--bookmark-color);
+}
+
+.message-bookmark.has-bookmark svg {
+  fill: currentColor;
+}
+
+.message-icon.copied {
+  color: var(--cyan);
+}
+
+.bookmark-target {
+  outline: 2px solid var(--gold-2);
+  outline-offset: -2px;
+}
+
+.bookmark-dialog {
+  width: min(460px, calc(100% - 24px));
+  max-height: 85dvh;
+  overflow: auto;
+  padding: 16px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.bookmark-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+#bookmarkForm,
+#bookmarkResults {
+  display: grid;
+  gap: 8px;
+}
+
+.bookmark-color-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#bookmarkColor {
+  width: 44px;
+  min-height: 36px;
+  padding: 3px;
+}
+
+#bookmarkResults .bookmark-result {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+  text-align: left;
+  padding: 8px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.bookmark-result small,
+.bookmark-result > span:last-child {
+  grid-column: 2;
+}
+
+.bookmark-result small {
+  color: var(--muted);
+}
+
+.bookmark-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+#bookmarkPreview {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.55;
-  font-size: 13px;
 }
 
-#recitationVerse {
-  font: 1.75rem / 1.8 "Geeza Pro", serif;
+.covenant-chat .toolbar-search {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  font-size: 16px;
+  padding-block: 6px;
 }
 
-#recitationAudio {
-  width: 100%;
+.search-results {
+  display: grid;
+  gap: 8px;
+}
+
+.chat-search-result {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 8px 10px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.chat-search-result small {
+  color: var(--muted);
 }

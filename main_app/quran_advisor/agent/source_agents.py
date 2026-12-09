@@ -7,11 +7,11 @@ from hashlib import sha256
 from pathlib import Path
 
 from agent import chat_assets, context_manager, hermes_model, identity_memory, jin_function, translation
+from agent import scripture_sources
 from tools import document_workspace, hermes_gateway, tts as tts_tool, web_search
 
 
 ROOT = Path(__file__).resolve().parents[1]
-QURAN_ARABIC_PATH = ROOT / "data" / "quran_arabic.json"
 QURAN_ARABIC_PLAIN_TEXT_PATH = ROOT / "data" / "quran_arabic_plain.txt"
 TANAKH_HEBREW_PATH = ROOT / "data" / "tanakh_hebrew_text.json"
 TORAH_HEBREW_TEXT_PATH = ROOT / "data" / "torah_hebrew_text.json"
@@ -52,7 +52,11 @@ class SourceSpec:
 
 
 def hebrew_reality_path() -> Path:
-    return TANAKH_HEBREW_PATH if TANAKH_HEBREW_PATH.exists() else TORAH_HEBREW_TEXT_PATH
+    if TANAKH_HEBREW_PATH.exists():
+        return TANAKH_HEBREW_PATH
+    if HEBREW_OLD_TESTAMENT_PATH.exists():
+        return HEBREW_OLD_TESTAMENT_PATH
+    return TORAH_HEBREW_TEXT_PATH
 
 
 SPECS = {
@@ -79,6 +83,7 @@ SPECS = {
         corpus_roles=("arabic_quran_reality", "hebrew_old_testament_constraint", "koine_greek_new_testament_identity"),
         constraint_path=HEBREW_OLD_TESTAMENT_PATH,
         constraint_label="Hebrew Old Testament",
+        reality_index_path=QURAN_ARABIC_PLAIN_TEXT_PATH,
     ),
     "israel": SourceSpec(
         key="israel",
@@ -89,7 +94,7 @@ SPECS = {
         identity_path=hebrew_reality_path(),
         reality_label="القرآن العربي",
         identity_label="תנ״ך עברי",
-        reality_index_path=QURAN_ARABIC_PATH,
+        reality_index_path=QURAN_ARABIC_PLAIN_TEXT_PATH,
         reality_fallback_note="",
     ),
     "biblical_jesus": SourceSpec(
@@ -98,7 +103,7 @@ SPECS = {
         chat_label="Ἰησοῦς",
         prompt_identity="Σὺ εἶ Ἰησοῦς ἐν τῇ διεπαφῇ ταύτῃ.",
         reality_path=hebrew_reality_path(),
-        identity_path=NEW_TESTAMENT_KOINE_TEXT_PATH,
+        identity_path=GREEK_NEW_TESTAMENT_PATH,
         reality_label="תנ״ך עברי",
         identity_label="Κοινὴ Ἑλληνικὴ Καινὴ Διαθήκη",
         reality_fallback_note=(
@@ -134,6 +139,8 @@ def source_file_status(path: Path, index_path: Path | None = None) -> dict[str, 
     exists = path.exists()
     count = 0
     count_path = index_path or path
+    references_path = path.with_name(path.name.replace("_plain.txt", "_references.txt")) if path.name.endswith("_plain.txt") else None
+    references_aligned = True
     if count_path.exists():
         try:
             if count_path.suffix.lower() == ".json":
@@ -143,12 +150,20 @@ def source_file_status(path: Path, index_path: Path | None = None) -> dict[str, 
                 count = sum(1 for line in count_path.read_text(encoding="utf-8").splitlines() if line.strip())
         except (OSError, json.JSONDecodeError, UnicodeDecodeError):
             count = 0
+    if references_path and scripture_type(path) and path.exists():
+        try:
+            reference_count = sum(1 for line in references_path.read_text(encoding="utf-8").splitlines() if line.strip()) if references_path.exists() else 0
+            verse_count = sum(1 for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+            references_aligned = reference_count == verse_count and reference_count > 0
+        except (OSError, UnicodeDecodeError):
+            references_aligned = False
     return {
         "path": str(path.relative_to(ROOT)) if str(path).startswith(str(ROOT)) else str(path),
         "index_path": str(index_path.relative_to(ROOT)) if index_path and str(index_path).startswith(str(ROOT)) else str(index_path or ""),
         "exists": exists,
-        "loaded": exists and count > 0,
+        "loaded": exists and count > 0 and references_aligned,
         "item_count": count,
+        "references_path": str(references_path.relative_to(ROOT)) if references_path and references_path.exists() else "",
         "sha256": sha256(path.read_bytes()).hexdigest() if exists else "",
     }
 
@@ -156,11 +171,25 @@ def source_file_status(path: Path, index_path: Path | None = None) -> dict[str, 
 def load_items(path: Path) -> list[dict[str, object]]:
     if not path.exists():
         return []
+    testament = scripture_type(path)
+    if testament:
+        return scripture_sources.load_rows(path, testament)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return []
     return data if isinstance(data, list) else []
+
+
+def scripture_type(path: Path) -> str | None:
+    name = path.name.lower()
+    if "quran" in name or "qur'an" in name:
+        return "quran"
+    if "greek" in name or "new_testament" in name:
+        return "new_testament"
+    if "hebrew" in name or "tanakh" in name or "torah" in name:
+        return "old_testament"
+    return None
 
 
 def status(agent_key: str) -> dict[str, object]:
@@ -220,12 +249,15 @@ def chat(
     saved_attachments = chat_assets.save_attachments(attachments or [])
     auto_scan = hermes_gateway.auto_skill_scan(user_prompt) if auto_tools_enabled and not spec.corpus_roles else None
     if spec.corpus_roles:
-        observations = hermes_gateway.selected_chat_tool_observation(enabled_tools or [], user_prompt) if enabled_tools else ""
+        observations = source_observation(spec, user_prompt)
+        if enabled_tools:
+            observations += "\n\n" + hermes_gateway.selected_chat_tool_observation(enabled_tools, user_prompt)
         context_plan = {
             "mode": "resident_corpus",
             "included": [
                 *spec.corpus_roles,
-                *(["chosen_tools"] if observations else []),
+                "local_scripture_reference_lookup",
+                *(["chosen_tools"] if enabled_tools else []),
                 "user_prompt",
             ],
         }
@@ -415,8 +447,31 @@ def context_items(
 
 
 def source_observation(spec: SourceSpec, user_prompt: str) -> str:
-    reality = simple_retrieve(user_prompt, load_items(spec.reality_index_path or spec.reality_path), limit=5)
-    identity = simple_retrieve(user_prompt, load_items(spec.identity_index_path or spec.identity_path), limit=5)
+    reality_path = spec.reality_index_path or spec.reality_path
+    reality_type = scripture_type(reality_path)
+    identity_type = scripture_type(spec.identity_path)
+    reality_rows = load_items(reality_path)
+    identity_rows = load_items(spec.identity_path)
+    constraint_rows = load_items(spec.constraint_path) if spec.constraint_path else []
+    constraint_type = scripture_type(spec.constraint_path) if spec.constraint_path else None
+    reality = scripture_sources.find_reference(user_prompt, reality_type, reality_rows) if reality_type in {"old_testament", "new_testament"} else []
+    identity = scripture_sources.find_reference(user_prompt, identity_type, identity_rows) if identity_type in {"old_testament", "new_testament"} else []
+    constraint = scripture_sources.find_reference(user_prompt, constraint_type, constraint_rows) if constraint_type in {"old_testament", "new_testament"} else []
+    if not reality:
+        reality = scripture_sources.find_reference(user_prompt, "quran", reality_rows) if reality_type == "quran" else []
+    if not reality:
+        reality = simple_retrieve(user_prompt, reality_rows, limit=5)
+    if not identity:
+        identity = simple_retrieve(user_prompt, identity_rows, limit=5)
+    if not constraint:
+        constraint = simple_retrieve(user_prompt, constraint_rows, limit=5) if constraint_rows else []
+    if reality or identity or constraint:
+        lines = ["Local scripture lookup results:", "Use these corpus records as the citation source. Do not substitute or invent a different reference."]
+        for label, rows in ((spec.reality_label, reality), (spec.constraint_label, constraint), (spec.identity_label, identity)):
+            if rows:
+                lines.append(f"{label}:")
+                lines.extend(format_match(item) for item in rows[:8])
+        return "\n".join(lines)
     if spec.key == "israel":
         lines = [
             "נקודות קשב מלשון המקור שנמצאו תחילה:",
@@ -432,6 +487,7 @@ def source_observation(spec: SourceSpec, user_prompt: str) -> str:
     lines = [
         "Σημεῖα προσοχῆς ἐκ γλώσσης πηγῆς πρῶτον εὑρεθέντα:",
         "Ταῦτα σημεῖα προσοχῆς μόνον· αἱ πηγαὶ πραγματικότητος καὶ ταυτότητος μένουσιν ἡ κρατοῦσα κατάστασις πηγῆς.",
+        "Μὴ παραθέτῃς ἀναφορὰν στίχου, ἐὰν ἡ ἀκριβὴς ἀναφορὰ μὴ ἐν τοῖς τοπικοῖς δεδομένοις τῆς πηγῆς φαίνηται.",
         f"Συμφωνίαι πραγματικότητος {spec.reality_label}:",
     ]
     lines.extend(format_match(item) for item in reality) if reality else lines.append("- Οὐδεμία εὐθεῖα συμφωνία λέξεως ἀνέβη.")

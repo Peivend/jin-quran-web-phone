@@ -16,6 +16,7 @@ def clean_ayah_lines(source: Path = SOURCE) -> list[str]:
             continue
         parts = line.split("|", 2)
         if len(parts) != 3:
+            lines.append(line)
             continue
         surah, ayah, arabic = parts
         if surah.isdigit() and ayah.isdigit() and arabic.strip():

@@ -3,7 +3,9 @@ plugins {
 }
 
 def shared = rootProject.projectDir.parentFile
-def stagedAssets = layout.buildDirectory.dir('generated/jin-assets')
+def covenant = new File(shared.parentFile, 'alkitab')
+def stagedAssets = layout.buildDirectory.dir('generated/covenant-assets')
+def stagedResources = layout.buildDirectory.dir('generated/covenant-resources')
 def llamaSource = providers.environmentVariable('JIN_LLAMA_SOURCE')
     .orElse(new File(shared, 'vendor/llama.cpp').absolutePath)
 
@@ -16,8 +18,8 @@ android {
         applicationId 'org.jinquran.phone'
         minSdk 28
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
         ndk { abiFilters 'arm64-v8a' }
         externalNativeBuild {
             cmake { arguments "-DJIN_LLAMA_SOURCE=${llamaSource.get()}" }
@@ -31,15 +33,20 @@ android {
         }
     }
     sourceSets.main.assets.srcDir(stagedAssets)
+    sourceSets.main.res.srcDir(stagedResources)
 }
 
 tasks.register('stageJinAssets', Exec) {
     inputs.files(fileTree(new File(shared.parentFile, 'web')), new File(shared.parentFile, 'phone_model_manifest.json'))
+    inputs.files(fileTree(covenant) {
+        include 'stage.py', '*.css', '*.js', 'vendor/**'
+    })
     inputs.files(new File(shared, 'transport.js'), new File(shared, 'stage_assets.py'), new File(shared, 'LLAMA-LICENSE.txt'))
     inputs.files(fileTree(new File(shared.parentFile.parentFile, 'main_app/quran_advisor/agent')) {
-        include 'jin_function.py', 'source_agents.py'
+        include 'jin_function.py', 'source_agents.py', 'translation.py'
     })
-    outputs.dir(stagedAssets)
-    commandLine 'python3', new File(shared, 'stage_assets.py'), stagedAssets.get().asFile
+    inputs.file(new File(shared.parentFile.parentFile, 'main_app/quran_advisor/web/assets/logo.png'))
+    outputs.dirs(stagedAssets, stagedResources)
+    commandLine 'python3', new File(covenant, 'stage.py'), stagedAssets.get().asFile, stagedResources.get().asFile
 }
 tasks.named('preBuild').configure { dependsOn 'stageJinAssets' }

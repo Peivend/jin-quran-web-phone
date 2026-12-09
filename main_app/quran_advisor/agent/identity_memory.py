@@ -37,6 +37,7 @@ def _plain_quran_rows(text: str) -> list[str]:
             continue
         parts = line.split("|", 2)
         if len(parts) != 3:
+            rows.append(line)
             continue
         surah, ayah, arabic = parts
         if surah.isdigit() and ayah.isdigit() and arabic.strip():
@@ -52,6 +53,7 @@ def _plain_quran_arabic_rows(text: str) -> list[str]:
             continue
         parts = line.split("|", 2)
         if len(parts) != 3:
+            rows.append(line)
             continue
         surah, ayah, arabic = parts
         if surah.isdigit() and ayah.isdigit() and arabic.strip():
